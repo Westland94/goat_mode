@@ -33,9 +33,9 @@ body {
   font: 16px/1.5 "Montserrat", "Avenir Next", system-ui, sans-serif;
 }
 a { color: var(--vesper); }
-main { max-width: 920px; margin: 0 auto; padding: 0 16px 64px; }
+main { max-width: none; margin: 0 auto; padding: 0 16px 64px; }
 
-.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: 920px; margin: 0 auto; padding: 14px 16px 8px; }
+.top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; max-width: none; margin: 0 auto; padding: 14px 16px 8px; }
 .brand { font-family: inherit; font-weight: 800; font-size: var(--fs-lg); background: none; border: 0; color: var(--ink); cursor: pointer; padding: 0; min-height: 44px; display: inline-flex; align-items: center; }  /* 44 px: Task 165 */
 .beat-label { color: var(--soft); font-size: var(--fs-sm); }
 .timer { margin-left: auto; font-family: var(--mono); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-pill); padding: 2px 12px; font-size: var(--fs-sm); }
@@ -194,7 +194,7 @@ summary { min-height: 44px; box-sizing: border-box; padding-block: 10px; }
 .fixpattern .fx-vals code { font-family: var(--mono); background: var(--code-bg); border-radius: var(--r-sm); padding: 1px 6px; overflow-wrap: anywhere; }
 
 /* ---- shell (Task 111): progress dots, the done-so-far trail, the stage link as a chip ---- */
-.dots { display: flex; gap: 6px; max-width: 920px; margin: 0 auto; padding: 0 16px 8px; }
+.dots { display: flex; gap: 6px; max-width: none; margin: 0 auto; padding: 0 16px 8px; }
 .dots:empty { display: none; }
 .dots .dot { width: 22px; height: 4px; border-radius: var(--r-sm); background: var(--line); }
 .dots .dot.done { background: var(--match); }
