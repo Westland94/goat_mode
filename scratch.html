@@ -7,9 +7,12 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-beat="scratch">
-  <!-- Scratch S3: the page shell (SCRATCHPAD-PLAN "Page layout"): type picker → stage ABOVE → editor BELOW → controls →
-       variables panel. Static only: picking a type marks it active; the controls are stubs. Styling uses the existing
-       classes and tokens in style.css only. Relative links: both builds serve this page. -->
+  <!-- Scratch S3: the page shell (SCRATCHPAD-PLAN "Page layout"). Layout (Andrew, 2026-11-29): type picker → a
+       two-column row ABOVE the editor (left: the stage / structure; right: Variables + Output, live at the
+       same step) → controls → editor BELOW, so stepping never scrolls between the boxes and the variables.
+       On narrow screens the row stacks back to one column. Static only: picking a type marks it active; the
+       controls are stubs. Styling uses the existing classes and tokens in style.css only. Relative links:
+       both builds serve this page. -->
   <header class="top">
     <a href="./" id="scratch-back" class="link">◀ Back to GOAT Mode</a>
   </header>
@@ -23,7 +26,8 @@
       <button type="button" class="btn ghost" id="type-graph" data-type="graph" role="radio" aria-checked="false">Graph</button>
     </section>
 
-    <section id="scratch-stage" class="card mt" aria-label="Stage">
+    <div class="sp-top mt">
+    <section id="scratch-stage" class="card" aria-label="Stage">
       <h3>The structure</h3>
       <div class="sp-input-row">
         <input type="text" id="scratch-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. 3, 1, 4, 1, 5">
@@ -35,12 +39,19 @@
       <div id="scratch-stackwrap"></div>
     </section>
 
-    <section id="scratch-editor" class="card mt" aria-label="Code">
-      <h3>Your code</h3>
-      <textarea id="scratch-code" spellcheck="false" autocapitalize="off" autocomplete="off" rows="8" placeholder="# Your code goes here. The input definition will be filled in for you."></textarea>
-      <div id="scratch-listing" class="code sp-listing" aria-label="Your code, current line highlighted" hidden></div>
-      <button type="button" class="btn ghost mt" id="scratch-edit" hidden>Edit code</button>
+    <div class="sp-side">
+    <section id="scratch-vars" class="card" aria-label="Variables">
+      <h3>Variables</h3>
+      <div id="scratch-vars-body"><p class="muted">Run your code to see every variable, step by step.</p></div>
     </section>
+
+    <section id="scratch-output" class="card mt" aria-label="Output" hidden>
+      <h3>Output</h3>
+      <pre id="scratch-stdout" class="sp-output"></pre>
+      <p id="scratch-stdout-empty" class="muted">Nothing printed yet.</p>
+    </section>
+    </div>
+    </div>
 
     <section id="scratch-controls" class="row mt" aria-label="Controls">
       <button type="button" class="btn" id="ctl-run">Run</button>
@@ -56,16 +67,13 @@
 
     <p id="scratch-status" class="muted mt" role="status" aria-live="polite"></p>
 
-    <section id="scratch-vars" class="card mt" aria-label="Variables">
-      <h3>Variables</h3>
-      <div id="scratch-vars-body"><p class="muted">Run your code to see every variable, step by step.</p></div>
+    <section id="scratch-editor" class="card mt" aria-label="Code">
+      <h3>Your code</h3>
+      <textarea id="scratch-code" spellcheck="false" autocapitalize="off" autocomplete="off" rows="8" placeholder="# Your code goes here. The input definition will be filled in for you."></textarea>
+      <div id="scratch-listing" class="code sp-listing" aria-label="Your code, current line highlighted" hidden></div>
+      <button type="button" class="btn ghost mt" id="scratch-edit" hidden>Edit code</button>
     </section>
 
-    <section id="scratch-output" class="card mt" aria-label="Output" hidden>
-      <h3>Output</h3>
-      <pre id="scratch-stdout" class="sp-output"></pre>
-      <p id="scratch-stdout-empty" class="muted">Nothing printed yet.</p>
-    </section>
   </main>
   <script>
     // Scratch S3: static shell. The type picker marks one type active; the controls only log (S6/S7 wire them).

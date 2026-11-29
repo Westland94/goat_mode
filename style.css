@@ -247,6 +247,12 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 /* Scratch Pad (S6 → S8): the variables panel is the lesson .vars table (rules at :101-104, the C2 var-flash in the
    MOTION block); this only spaces it inside the card. Existing tokens only. */
 .sp-vars { margin-top: 8px; }
+/* Scratch Pad (Andrew, 2026-11-29): the two-column row above the editor — the stage on the left, Variables +
+   Output on the right, live at the same step, so stepping never scrolls between the boxes and the variables.
+   The row stacks back to one column on narrow screens. Existing tokens only. */
+.sp-top { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 16px; align-items: start; }
+.sp-top > * { min-width: 0; }  /* grid children may shrink below their content, same rule as .split2 */
+@media (max-width: 860px) { .sp-top { grid-template-columns: 1fr; } }
 /* Scratch Pad (S7): the run listing (the existing .code lines, scrollable) and the scrubber. Existing tokens only. */
 .sp-listing { max-height: 280px; overflow-y: auto; position: relative; }
 .sp-scrub { display: flex; gap: 12px; align-items: center; }
