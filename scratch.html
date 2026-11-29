@@ -181,6 +181,33 @@
       $('scratch-parse').addEventListener('click', go);
       $('scratch-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       $('scratch-input').addEventListener('paste', () => setTimeout(go, 0));
+      // sp32 (Andrew, 2026-11-29): Tab indents in the editor instead of moving focus — 4 spaces at the cursor,
+      // or every touched line when a selection is active; Shift+Tab pulls the touched lines back one level.
+      $('scratch-code').addEventListener('keydown', (e) => {
+        if (e.key !== 'Tab') return;
+        e.preventDefault();
+        const ta = e.target, IND = '    ', val = ta.value;
+        const start = ta.selectionStart, end = ta.selectionEnd;
+        if (!e.shiftKey && start === end) {   // plain Tab, no selection: the indent lands at the cursor
+          ta.value = val.slice(0, start) + IND + val.slice(end);
+          ta.selectionStart = ta.selectionEnd = start + IND.length;
+          return;
+        }
+        const firstLine = val.lastIndexOf('\n', start - 1) + 1;
+        let lastLineEnd = val.indexOf('\n', end); if (lastLineEnd === -1) lastLineEnd = val.length;
+        if (end > start && val[end - 1] === '\n') lastLineEnd = end - 1;   // a selection ending at a line start doesn't touch that line
+        const block = val.slice(firstLine, lastLineEnd), lines = block.split('\n');
+        let removedFirst = 0;
+        const done = lines.map((ln, i) => {
+          if (!e.shiftKey) return IND + ln;
+          const cut = ln.startsWith(IND) ? 4 : ln.startsWith('\t') ? 1 : (ln.match(/^ {1,4}/) || [''])[0].length;
+          if (i === 0) removedFirst = cut;
+          return ln.slice(cut);
+        }).join('\n');
+        ta.value = val.slice(0, firstLine) + done + val.slice(lastLineEnd);
+        if (e.shiftKey) { ta.selectionStart = Math.max(firstLine, start - removedFirst); ta.selectionEnd = Math.max(ta.selectionStart, end + (done.length - block.length)); }
+        else { ta.selectionStart = start + IND.length; ta.selectionEnd = end + IND.length * lines.length; }
+      });
       const reset = (type) => { lastShown = null; $('scratch-input').value = ''; $('scratch-input').placeholder = PLACEHOLDER[type]; $('scratch-fixit').hidden = true; $('scratch-help').textContent = HELP[type];
         $('scratch-render').replaceChildren(Object.assign(el('p', 'muted mt', 'Your structure will appear here.'), { id: 'scratch-empty' })); };
       for (const b of types) b.addEventListener('click', () => {
