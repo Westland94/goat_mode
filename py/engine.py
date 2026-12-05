@@ -364,9 +364,16 @@ def _literal(text):
         return False, None
 
 
-def _collapse(line):
-    """One line as text: quote style ignored, runs of whitespace count as one space (but never as none)."""
-    return " ".join(line.replace('"', "'").split())
+_PUNCT_SPACE = re.compile(r"\s*([,:;()\[\]{}<>=\-+*/])\s*")
+
+
+def _collapse(line, output):
+    """One line as text: quote style ignored, runs of whitespace count as one space (but never as none).
+    For a repr (output=False) spacing around punctuation doesn't count either: Counter({'a':2}) is Counter({'a': 2})."""
+    line = line.replace('"', "'")
+    if not output:
+        line = _PUNCT_SPACE.sub(r"\1", line)
+    return " ".join(line.split())
 
 
 def _lines(text):
@@ -392,14 +399,16 @@ def strict_equal(a, b):
     return a == b
 
 
-def same_value(answer, actual_repr, printed=False):
+def same_value(answer, actual_repr, printed=False, output=False):
     """Equality between what Andrew typed and the real value (a repr, or printed text if printed=True).
 
     Numbers are type-aware (3 vs 3.0, True vs 1 differ). Lenient only about notation:
     typing ana for 'ana', " for ', and — for printed output, where quotes can't show — 'GOA' for GOA.
-    Output of several lines is compared line by line: same number of lines, each pair equal by the
-    one-value rules. Line endings, trailing spaces and trailing blank lines don't count; spaces inside
-    a line do (a run of them counts as one space, never as none).
+    Text of several lines is compared line by line: same number of lines, each pair equal by the
+    one-value rules. Line endings, trailing spaces and trailing blank lines don't count.
+    Inside a line that isn't a literal, a run of spaces counts as one, never as none. output=True is for
+    program output (checks, the end of a run), where that is all; otherwise the text is a repr Andrew
+    typed, and spacing around punctuation doesn't count (deque([1,2]) is deque([1, 2])).
     """
     if answer is None:
         return False
@@ -411,11 +420,11 @@ def same_value(answer, actual_repr, printed=False):
     if len(got) != len(want):
         return False
     if len(got) <= 1:
-        return _same_line(answer, actual_repr)
-    return all(_same_line(g, w) for g, w in zip(got, want))
+        return _same_line(answer, actual_repr, output)
+    return all(_same_line(g, w, output) for g, w in zip(got, want))
 
 
-def _same_line(answer, actual_repr):
+def _same_line(answer, actual_repr, output):
     """One value (or one line of output): literals compare as values, else as text."""
     answer, actual_repr = answer.strip(), actual_repr.strip()
     ok_a, a = _literal(answer)
@@ -424,7 +433,7 @@ def _same_line(answer, actual_repr):
         return strict_equal(a, b)
     if ok_b and isinstance(b, str):  # typed ana for 'ana'
         return answer.strip("'\"") == b
-    return _collapse(answer) == _collapse(actual_repr)
+    return _collapse(answer, output) == _collapse(actual_repr, output)
 
 
 _FOREVER_WORDS = ("forever", "never end", "never ends", "never stop", "never stops", "never finish",
@@ -662,7 +671,7 @@ def evaluate_checkpoint(cp, trace, prediction):
                 or (err["type"] == "StepLimit" and _predicts_forever(prediction)))
         else:
             res["real"] = printed if printed else "(nothing printed)"
-            res["correct"] = same_value(prediction, printed, printed=True) if printed else (
+            res["correct"] = same_value(prediction, printed, printed=True, output=True) if printed else (
                 str(prediction).strip().lower() in ("", "nothing", "(nothing printed)"))
         # an end reveal is about the whole run: "line N, at the end of the run", not the last line's loop label
         res["iteration"] = "end"
@@ -685,10 +694,10 @@ def evaluate_checkpoint(cp, trace, prediction):
         real = step["after"].get(var, "(not defined yet)")
         if step.get("error"):
             res["real"] = f"{real} — then the line stops with {_error_text(step['error'])}"
-            res["correct"] = same_value(prediction, real)
+            res["correct"] = same_value(prediction, real, output=False)
         else:
             res["real"] = real
-            res["correct"] = same_value(prediction, real)
+            res["correct"] = same_value(prediction, real, output=False)
         return res
 
     # outcome: which of the authored choices actually happened?
@@ -698,7 +707,7 @@ def evaluate_checkpoint(cp, trace, prediction):
         if m.get("error") and step.get("error"):
             actual_idx = i
         elif not step.get("error"):
-            if "var" in m and same_value(m["value"], step["after"].get(m["var"], "")):
+            if "var" in m and same_value(m["value"], step["after"].get(m["var"], ""), output=False):
                 actual_idx = i
             elif m.get("unchanged") and step["before"] == step["after"]:
                 actual_idx = i
@@ -735,7 +744,7 @@ def run_checks(code, checks, session=None):
             passed = False
         else:
             got_text = got if got else "(nothing printed)"
-            passed = same_value(got, c["expected"])
+            passed = same_value(got, c["expected"], output=True)
         out.append({"input": c["input"], "expected": c["expected"], "got": got_text, "pass": passed})
     return {"results": out, "all_pass": all(r["pass"] for r in out)}
 

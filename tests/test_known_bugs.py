@@ -78,10 +78,10 @@ def test_b5_input_gives_a_clear_error(monkeypatch):
 
 
 def test_b8_same_value_respects_inner_whitespace():
-    assert engine.same_value("1 2 3", "1\n2\n3") is False
-    assert engine.same_value("Hi,ana!", "Hi, ana!") is False
-    assert engine.same_value("1\n2\n3  ", "1\n2\n3") is True   # trailing spaces are fine
-    assert engine.same_value("1\r\n2", "1\n2") is True       # so are Windows line endings
+    assert engine.same_value("1 2 3", "1\n2\n3", output=True) is False
+    assert engine.same_value("Hi,ana!", "Hi, ana!", output=True) is False
+    assert engine.same_value("1\n2\n3  ", "1\n2\n3", output=True) is True   # trailing spaces are fine
+    assert engine.same_value("1\r\n2", "1\n2", output=True) is True       # so are Windows line endings
 
 
 def test_b10_end_error_prediction_needs_to_predict_the_error():

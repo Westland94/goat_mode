@@ -5,7 +5,7 @@ import pytest
 
 from goat_testlib import engine, run_trace
 
-# (answer, real, printed, expected)
+# (answer, real, printed, expected): the same in both modes (output=True and the default repr mode)
 SAME_VALUE = [
     # one value: numbers are type-aware
     ("3", "3", False, True),
@@ -59,7 +59,6 @@ SAME_VALUE = [
     ("12\n3", "1\n2\n3", False, False),
     ("1 2 fizz 4 buzz", "1\n2\nfizz\n4\nbuzz", False, False),
     ("12fizz4buzz", "1\n2\nfizz\n4\nbuzz", False, False),
-    ("Hi,ana!", "Hi, ana!", False, False),
     ("a b", "ab", False, False),
     ("ab", "a b", False, False),
     ("helloworld", "hello world", False, False),
@@ -67,9 +66,54 @@ SAME_VALUE = [
 ]
 
 
+@pytest.mark.parametrize("output", [True, False], ids=["output", "repr"])
 @pytest.mark.parametrize("answer,real,printed,expected", SAME_VALUE)
-def test_same_value_table(answer, real, printed, expected):
-    assert engine.same_value(answer, real, printed=printed) is expected
+def test_same_value_table(answer, real, printed, expected, output):
+    assert engine.same_value(answer, real, printed=printed, output=output) is expected
+
+
+# (answer, real, as output, as a typed repr): spacing around punctuation counts in output only
+SAME_VALUE_BY_MODE = [
+    ("Hi,ana!", "Hi, ana!", False, True),
+    ("Hi, ana!", "Hi, ana!", True, True),
+    ("Counter({'a':2})", "Counter({'a': 2})", False, True),
+    ("deque([1,2])", "deque([1, 2])", False, True),
+    ("Node(1)->Node(2)", "Node(1) -> Node(2)", False, True),
+    ("Node(1) -> Node(2)", "Node(1) -> Node(2)", True, True),
+    ("x = 1 + 2", "x=1+2", False, True),
+    ("a: 1; b: 2", "a:1;b:2", False, True),
+    ("Counter({'a': 3})", "Counter({'a': 2})", False, False),   # values still have to match
+    ("deque([1,2])\nNode(1)", "deque([1, 2])\nNode(1)", False, True),  # line by line in both modes
+    ("deque([1,2]) Node(1)", "deque([1, 2])\nNode(1)", False, False),
+    ("a b", "ab", False, False),                                # spaces between words still count
+    ("helloworld", "hello world", False, False),
+    ("Node(1)Node(2)", "Node(1) Node(2)", False, True),          # ) is punctuation
+]
+
+
+@pytest.mark.parametrize("answer,real,as_output,as_repr", SAME_VALUE_BY_MODE)
+def test_same_value_by_mode(answer, real, as_output, as_repr):
+    assert engine.same_value(answer, real, output=True) is as_output
+    assert engine.same_value(answer, real) is as_repr
+
+
+def test_value_checkpoint_is_lenient_about_repr_spacing():
+    t = run_trace("from collections import deque\nq = deque([1, 2])\n")
+    cp = {"id": "V", "at": {"line": 2, "iteration": 0}, "kind": "value", "var": "q"}
+    assert engine.evaluate_checkpoint(cp, t, "deque([1,2])")["correct"] is True
+    assert engine.evaluate_checkpoint(cp, t, "deque([1,3])")["correct"] is False
+
+
+def test_end_checkpoint_output_keeps_its_spaces():
+    t = run_trace("print('Hi, ana!')\n")
+    end = {"id": "E", "at": "end", "kind": "value"}
+    assert engine.evaluate_checkpoint(end, t, "Hi,ana!")["correct"] is False
+    assert engine.evaluate_checkpoint(end, t, "Hi, ana!")["correct"] is True
+
+
+def test_checks_keep_output_spaces():
+    res = engine.run_checks("print('Hi,ana!')\n", [{"input": {}, "expected": "Hi, ana!"}])
+    assert res["all_pass"] is False
 
 
 def test_fizzbuzz_on_one_line_fails_its_checks():
