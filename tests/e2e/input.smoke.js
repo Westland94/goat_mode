@@ -15,10 +15,6 @@ async function settled(page) {
   return page.textContent('#scratch-status');
 }
 
-async function editMode(page) {
-  await page.evaluate(() => { const e = document.getElementById('scratch-edit'); if (e && !e.hidden) e.click(); });
-}
-
 // types `input` for `type` and presses Enter; returns the editor text, the fix-it (or null), the cells and the status
 async function enter(page, type, input) {
   await page.click(`#type-${type}`);
@@ -94,7 +90,6 @@ const cellValues = (page) => page.evaluate(() => [...document.querySelectorAll('
     check((await page.textContent('#scratch-stdout')) === 'True bool', 'the generated definition round-trips in Python', await page.textContent('#scratch-stdout'));
 
     // (c) code that renames the pasted list: the stage follows arr, not the frozen paste
-    await editMode(page);
     await enter(page, 'list', '3, 1, 4');
     await page.fill('#scratch-code', 'arr = [3, 1, 4]\nfor i in range(len(arr)):\n    arr[i] = arr[i] * 10\nprint(arr)\n');
     await page.click('#ctl-run');
@@ -108,7 +103,6 @@ const cellValues = (page) => page.evaluate(() => [...document.querySelectorAll('
     check(heads.every((h) => h && h.startsWith('arr ')), 'renamed list: the stage head names arr at every step', heads);
     check(vals[0] === '3,1,4' && vals[vals.length - 1] === '30,10,40' && new Set(vals).size >= 4, 'renamed list: the boxes change as arr changes', vals);
     // code that uses no list at all: no stale paste on the stage
-    await editMode(page);
     await page.fill('#scratch-code', 'x = 1\ny = x + 1\n');
     await page.click('#ctl-run');
     await settled(page);
@@ -125,15 +119,14 @@ const cellValues = (page) => page.evaluate(() => [...document.querySelectorAll('
       }
       return out;
     };
-    await editMode(page);
     await enter(page, 'list', '3, 1, 4');
     await page.fill('#scratch-code', 'nums = 5\nprint(nums)\n');
     await page.click('#ctl-run');
     await settled(page);
     const five = await allHeads();
     check(five.length === 2 && five.every((s) => s.cells === 0 && s.head === "nums isn't a list at this step."), 'nums = 5 after a paste: no boxes, "nums isn\'t a list at this step." at every step', five);
-    await editMode(page);
-    check((await cellValues(page)).join() === '3,1,4', 'after Edit (no run loaded) the stage shows the paste again', await cellValues(page));
+    await page.click('#ctl-stop');
+    check((await cellValues(page)).join() === '3,1,4', 'after Stop (no run loaded) the stage shows the paste again', await cellValues(page));
     // the same for the String type
     await enter(page, 'string', 'abc');
     await page.fill('#scratch-code', 's = 5\nprint(s)\n');
@@ -141,17 +134,14 @@ const cellValues = (page) => page.evaluate(() => [...document.querySelectorAll('
     await settled(page);
     const sFive = await allHeads();
     check(sFive.every((s) => s.cells === 0 && s.head === "s isn't a string at this step."), 's = 5 after a string paste: "s isn\'t a string at this step." at every step', sFive);
-    await editMode(page);
     await page.fill('#scratch-code', 'x = 1\n');
     await page.click('#ctl-run');
     await settled(page);
     const sNone = await allHeads();
     check(sNone.every((s) => s.cells === 0 && s.head === "s isn't a string at this step — not defined yet."), 'code without s after a string paste: "not defined yet", no paste', sNone);
-    await editMode(page);
     await page.click('#type-list');
 
     // (d) graph input: int nodes, a-b both ways, a lone node; a DFS over it drives the graph device
-    await editMode(page);
     await page.fill('#scratch-code', '');
     const g = await enter(page, 'graph', '1->2, 2->3, 3-4, 5');
     check(g.fix === null && g.code === 'graph = {1: [2], 2: [3], 3: [4], 4: [3], 5: []}\n', 'graph 1->2, 2->3, 3-4, 5 → int-keyed definition', g);

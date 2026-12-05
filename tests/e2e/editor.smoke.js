@@ -104,7 +104,7 @@ async function editorCases(page, sel, label) {
         && !document.getElementById('ctl-run').disabled, null, { timeout: 120000 });
       const st = await page.textContent('#scratch-status');
       check(/^Ran/.test(st), 'scratch: Ctrl+Enter runs the code', st);
-      check(await page.isHidden('#scratch-keys'), 'scratch: the key hint hides with the editor during a run', null);
+      check(await page.isVisible('#scratch-keys') && await page.isEditable('#scratch-code'), 'scratch: the editor and its key hint stay during a run', null);
       check((await page.inputValue('#scratch-code')) === 'x = 41\nx += 1\nprint(x)', 'scratch: Ctrl+Enter added no newline', await page.inputValue('#scratch-code'));
     } catch (e) {
       check(false, `scratch: no exception (${e.message})`, String(e.stack || e));

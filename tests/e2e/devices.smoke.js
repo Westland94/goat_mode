@@ -12,7 +12,6 @@ function check(ok, what, got) {
 }
 
 async function run(page, type, code) {
-  await page.evaluate(() => { const e = document.getElementById('scratch-edit'); if (e && !e.hidden) e.click(); });
   await page.click(`#type-${type}`);
   await page.fill('#scratch-code', code);
   await page.click('#ctl-run');
