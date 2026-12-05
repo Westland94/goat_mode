@@ -20,6 +20,7 @@ import stage_emitter   # noqa: E402
 
 _FORCE_TIMEOUT = False  # Task 189: set only while answering the shim's __timeout route
 SCRATCH_MAX_STEPS = 1000  # Scratch S6: the Scratch Pad's step cap (route /api/scratch-trace)
+SCRATCH_TIME_LIMIT = 1.5  # seconds: a scratch run still going stops itself at its next step (under the shim's 2 s kill)
 SCRATCH_MAX_STEPS_LIMIT = 10000  # the most a scratch run may ask for (body "max_steps", clamped to 1..this)
 USER_RECURSION_LIMIT = 1000  # user code gets Python's usual recursion headroom, counted from its module frame
 TRACER_FRAMES = 5  # the tracer's own frames on top of the deepest user frame (measured), so the user keeps the full 1,000
@@ -305,13 +306,17 @@ def _post(route, body, prog, today):
         # The page may ask for a longer run ("Run with 10,000 steps"): body max_steps, clamped to 1..10,000.
         # User code gets the usual recursion headroom (_run_trace), so a runaway recursion usually meets the step
         # cap first; the page reads the deep stack and says so.
-        saved = tracer.MAX_STEPS
+        # A wall-clock budget too (tracer.TIME_LIMIT): slow-but-stepping code stops itself at 1.5 s and keeps its
+        # steps ("stopped": "time_limit"), instead of meeting the shim's 2 s kill with nothing to show. Lesson
+        # routes keep no budget: their judging treats a slow run as the server's Timeout, and that stays.
+        saved, saved_time = tracer.MAX_STEPS, tracer.TIME_LIMIT
         tracer.MAX_STEPS = cap = _scratch_cap(body.get("max_steps"))
+        tracer.TIME_LIMIT = SCRATCH_TIME_LIMIT
         stacks, returns = _stack_recorder()   # S13: the call stack per step, without touching tracer.py
         try:
             result = _run_trace(body["code"], body.get("data"))
         finally:
-            tracer.MAX_STEPS = saved
+            tracer.MAX_STEPS, tracer.TIME_LIMIT = saved, saved_time
             _stack_recorder_off()
         if result.get("stopped") == "step_limit":   # the fact, not a diagnosis: a long finite run stops here too
             fact = f"Stopped at the {cap:,}-step limit."

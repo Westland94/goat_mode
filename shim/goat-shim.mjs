@@ -50,6 +50,7 @@ const pinnedToday = () => {
 };
 let today = pinnedToday();
 let chain = Promise.resolve();
+let inFlight = 0;   // goatShim calls not yet answered (queued or on the worker)
 
 async function call(route, method, body) {
   await booted;
@@ -81,8 +82,9 @@ window.goatShim = (path, opts = {}) => {
   const route = url.pathname.slice(url.pathname.indexOf("/api/"));
   const method = (opts.method || "GET").toUpperCase();
   const body = opts.body ? JSON.parse(opts.body) : null;
-  stats.calls += 1;
+  stats.calls += 1; inFlight += 1;
   const p = chain.then(() => call(route, method, body));
+  p.then(() => { inFlight -= 1; }, () => { inFlight -= 1; });
   chain = p.catch(() => {});
   return p.then((d) => {
     if (d.progress) { progress = d.progress; saveStored(progress); }
@@ -104,5 +106,6 @@ function restart() {
   if (!oldBootDone) booted.then(oldResolve);
   return booted;
 }
-// probe/test hooks (read-only views + the P5 seam)
-window.goatShimInfo = { stats, get progress() { return progress; }, setProgress(p) { progress = p; saveStored(p); }, setToday(t) { today = validDay(t); }, get today() { return today || localToday(); }, get booted() { return booted; }, restart };
+// probe/test hooks (read-only views + the P5 seam). ready: the current worker has booted (a first Run waits for it);
+// inFlight: calls not yet answered — Stop restarts the worker only when one is (an idle restart reboots Pyodide).
+window.goatShimInfo = { stats, get ready() { return bootDone; }, get inFlight() { return inFlight; }, get progress() { return progress; }, setProgress(p) { progress = p; saveStored(p); }, setToday(t) { today = validDay(t); }, get today() { return today || localToday(); }, get booted() { return booted; }, restart };

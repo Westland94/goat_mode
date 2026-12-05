@@ -295,6 +295,10 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-code.stale .sp-bline.cur, .sp-code.stale .sp-bline.stop { opacity: .4; }
 .sp-code.stale .gutter .sp-gl { font-weight: 400; }
 .sp-scrub { display: flex; gap: 12px; align-items: center; }
+.sp-speed { font: inherit; font-weight: 700; color: var(--vesper); background: transparent; border: 2px solid var(--vesper); border-radius: var(--r-lg); padding: 8px 10px; cursor: pointer; }
+.sp-speed option { background: var(--bg); color: var(--ink); }
+.sp-ctlbar .sp-shortcuts { margin: 0; }
+@media (hover: none) and (pointer: coarse) { .sp-ctlbar .sp-shortcuts { display: none; } }   /* no keyboard to use them */
 .sp-scrub input[type=range] { flex: 1; min-width: 0; accent-color: var(--claude); }
 .sp-scrub #scratch-stepno { font-family: var(--mono); flex: none; }
 /* Scratch Pad (S9): the live list device. Write = the C2 var-flash into --hl; read = a brief --claude ring;

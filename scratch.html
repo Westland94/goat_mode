@@ -25,6 +25,13 @@
         <section id="scratch-controls" class="row" aria-label="Controls">
           <button type="button" class="btn" id="ctl-run">Run</button>
           <button type="button" class="btn ghost" id="ctl-play">Play</button>
+          <select id="ctl-speed" class="sp-speed" aria-label="Play speed">
+            <option value="0.5">0.5×</option>
+            <option value="1" selected>1×</option>
+            <option value="2">2×</option>
+            <option value="4">4×</option>
+            <option value="fast">Fast</option>
+          </select>
           <button type="button" class="btn ghost" id="ctl-back">◀ Step back</button>
           <button type="button" class="btn ghost" id="ctl-fwd">Step forward ▶</button>
           <button type="button" class="btn ghost" id="ctl-stop">Stop</button>
@@ -33,6 +40,7 @@
           <input type="range" id="scratch-scrub" min="0" max="0" value="0" step="1" aria-label="Jump to step">
           <span id="scratch-stepno" class="muted"></span>
         </div>
+        <p id="scratch-shortcuts" class="muted sp-shortcuts"><small>← → step · Space play · Home/End</small></p>
       </div>
       <div class="sp-statusbox">
         <p id="scratch-status" class="muted" role="status" aria-live="polite"></p>
@@ -379,8 +387,13 @@
       // The display at step k is the state AFTER line k ran (S2's rule), with line k highlighted. A line that calls
       // a function is two steps: the call step (`calls`: the state as the call starts), the function's own steps,
       // then the resume step (`resume`) once the line completes — every step's state is its own frame's.
-      const PACE_MS = 450;
-      let timer = null, runToken = 0;
+      // Play speed (the select next to Play), remembered in localStorage: 1× = 450 ms a step, Fast ≈ 30 ms.
+      const PACE_MS = 450, FAST_MS = 30, SPEED_KEY = 'goat-scratch-speed';
+      const SPEEDS = { '0.5': PACE_MS * 2, '1': PACE_MS, '2': PACE_MS / 2, '4': PACE_MS / 4, fast: FAST_MS };
+      let timer = null, runToken = 0, inFlight = 0;   // inFlight: scratch-trace calls not yet answered (Stop's restart)
+      const speedSel = $('ctl-speed');
+      try { const saved = localStorage.getItem(SPEED_KEY); if (saved in SPEEDS) speedSel.value = saved; } catch { /* storage blocked */ }
+      const stepMs = () => SPEEDS[speedSel.value] || PACE_MS;
       // The code box is always the editor (never swapped for a read-only copy, so undo history survives). A backdrop
       // behind the transparent textarea holds the same lines with the same font, padding and wrapping; the current
       // line is painted there (cur / stop). The gutter's numbers take each line's wrapped height from the backdrop.
@@ -1186,6 +1199,14 @@
       // Scrubbing back simply shows that step's stack again. Display cap 50 frames, the rest fold into "and N more".
       // A RecursionError gets a plain-language card and the run freezes on its deepest step — never a traceback.
       const STACK_SHOW = 50;
+      const TIME_LIMIT_S = 1.5;   // routes.py SCRATCH_TIME_LIMIT
+      // the shim's 2 s kill: one line never finished, so there are no steps to show
+      function stallCard() {
+        const card = el('div', 'sp-fixit sp-card-loud'); card.id = 'scratch-stall-card'; card.setAttribute('role', 'alert');
+        card.append(el('strong', '', 'Python was still busy on one line after 2 seconds (it never got to the next line), so the run was stopped.'),
+          el('p', '', 'Long calculations on one line — like sum(range(10**9)) — can\'t be shown step by step. Your code is still in the editor.'));
+        return card;
+      }
       const fnName = (fn) => (fn === '<module>' ? 'main program' : fn);
       const callText = (f) => `${fnName(f.fn)}${f.fn === '<module>' ? '' : `(${(f.args || []).map(([a, v]) => `${a}=${noAddress(v)}`).join(', ')})`}`;
       function drawStack(k) {
@@ -1207,6 +1228,12 @@
             more.addEventListener('click', () => runAgain({ code: run.code, cap: MAX_CAP }));
             card.append(more);
           }
+          wrap.append(card);
+        }
+        if (run.stopped === 'time_limit') {   // slow-but-stepping code: the worker stopped it itself and kept its steps
+          const card = el('div', 'sp-fixit sp-card-loud'); card.id = 'scratch-time-card'; card.setAttribute('role', 'alert');
+          card.append(el('strong', '', `Stopped after ${TIME_LIMIT_S} seconds at step ${run.steps.length.toLocaleString()} — scrub back to watch.`),
+            el('p', '', 'Each step here is slow, so the run hit the time limit before it finished.'));
           wrap.append(card);
         }
         if (run.recursion) {
@@ -1247,7 +1274,8 @@
         return m;
       }
       function motionPlay(first) {
-        const dur = motionMs(); if (!first || !first.size || dur <= 0) return;
+        const dur = Math.min(motionMs(), playing() ? stepMs() : Infinity);   // a fast Play never queues moves behind it
+        if (!first || !first.size || dur <= 0) return;
         const easing = motionToken('--motion-ease') || 'ease';
         const moves = new Map();
         for (const n of document.querySelectorAll('#scratch-render [data-motion]')) {
@@ -1338,7 +1366,7 @@
         // a line that calls a function is two steps: "line N calls fn" as the call starts, "line N finishes" once it completes
         const callee = st.calls && run.steps[k + 1] && run.steps[k + 1].scope ? run.steps[k + 1].scope.fn : null;
         const what = st.resume ? `line ${st.line} finishes` : st.calls ? `line ${st.line} calls ${callee && !callee.startsWith('<') ? callee : 'a function'}` : `line ${st.line}`;
-        const head = `Step ${k + 1} of ${run.steps.length} · ${what}` + (isErr ? (run.recursion ? ' · the calls piled up too deep here' : ` · ${run.errorStep.kind} here`) : '') + (k === run.steps.length - 1 && run.stopped === 'step_limit' ? ' · stopped at the step limit' : '');
+        const head = `Step ${k + 1} of ${run.steps.length} · ${what}` + (isErr ? (run.recursion ? ' · the calls piled up too deep here' : ` · ${run.errorStep.kind} here`) : '') + (k === run.steps.length - 1 && run.stopped === 'step_limit' ? ' · stopped at the step limit' : '') + (k === run.steps.length - 1 && run.stopped === 'time_limit' ? ' · stopped at the time limit' : '');
         body.replaceChildren(el('p', 'muted', head), names.length ? list : el('p', 'muted', 'No variables yet.'));
         const motionFirst = motionSnapshot();   // anim-1: measure before the new frame
         drawList(k);
@@ -1351,13 +1379,23 @@
         $('ctl-back').disabled = k === 0; $('ctl-fwd').disabled = k === run.steps.length - 1;
       }
       const playing = () => timer !== null;
-      function pause() { if (timer !== null) { clearInterval(timer); timer = null; } $('ctl-play').textContent = 'Play'; }
+      function pause() { if (timer !== null) { clearTimeout(timer); timer = null; } $('ctl-play').textContent = 'Play'; }
+      // one timeout per step, each at the current speed
+      function tick() {
+        const r = window.scratchRun; if (!r || r.current >= r.steps.length - 1) { pause(); return; }
+        showStep(r.current + 1);
+        if (timer !== null) timer = setTimeout(tick, stepMs());
+      }
       function play() {
         const run = window.scratchRun; if (!run || !run.steps.length) return;
         if (run.current >= run.steps.length - 1) showStep(0);   // Play at the end starts over
         $('ctl-play').textContent = 'Pause';
-        timer = setInterval(() => { const r = window.scratchRun; if (!r || r.current >= r.steps.length - 1) { pause(); return; } showStep(r.current + 1); }, PACE_MS);
+        timer = setTimeout(tick, stepMs());
       }
+      speedSel.addEventListener('change', () => {
+        try { localStorage.setItem(SPEED_KEY, speedSel.value); } catch { /* storage blocked */ }
+        if (playing()) { clearTimeout(timer); timer = setTimeout(tick, stepMs()); }   // takes effect now, not after the old wait
+      });
       function clearRunView() {
         pause(); window.scratchRun = null; markLine(null); markStale();
         $('scratch-scrubber').hidden = true; $('ctl-back').disabled = false; $('ctl-fwd').disabled = false;
@@ -1416,10 +1454,15 @@
         if (!code.trim()) { status('Write some code first — or paste an input above to start from its definition.'); return; }
         clearRunView();
         const token = ++runToken;
-        $('ctl-run').disabled = true; status('Running…');
+        $('ctl-run').disabled = true;
+        const info = () => window.goatShimInfo;
+        status(info() && info().ready ? 'Running…' : 'Starting Python (first run only, a few seconds)…');
         let go;
         try { go = await shim(); } catch { $('ctl-run').disabled = false; status('Run works in the web build of GOAT Mode for now — this Mac app build has no in-browser Python.'); return; }
         try {
+          if (!info().ready) { status('Starting Python (first run only, a few seconds)…'); await info().booted; }
+          if (token !== runToken) return;   // Stopped while Python started
+          status('Running…');
           // sp18: the stage structure. Pasted input wins (List / String / Graph, by the picked type) if the run uses it. With no pasted
           // structure (List / String / Dict types), the FIRST top-level variable the trace binds to a str or list is
           // promoted (andrew's `s = "…"` + l/r loop). The worker needs the name up front for its static index users,
@@ -1427,7 +1470,11 @@
           // trace then promotes a different name, the same code is traced once more with that name.
           const ty = current(), pasted = lastShown && lastShown.type === ty && (ty === 'list' || ty === 'string' || ty === 'graph') ? lastShown.name : null;
           const guess = pasted || (ty === 'graph' ? 'graph' : staticGuess(code));
-          const ask = async (name) => { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; };
+          const ask = async (name) => {
+            inFlight += 1;
+            try { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; }
+            finally { inFlight -= 1; }
+          };
           let [r, res] = await ask(guess), structure = guess;
           // the pasted name is used only if the run binds it at the top level; code that renames it (`arr = [...]`)
           // gets the promoted variable instead, and code that uses neither gets an empty stage, never the stale paste
@@ -1440,7 +1487,7 @@
           if (token !== runToken) return;                      // Stop (or a newer Run) took over while this ran
           if (!r.ok) { status(`The run couldn't start: ${res.error || r.status}`); return; }
           const err = res.error || null;
-          const errStep = err && err.type !== 'StepLimit' && res.steps.length ? res.steps.length - 1 : null;
+          const errStep = err && err.type !== 'StepLimit' && err.type !== 'TimeLimit' && res.steps.length ? res.steps.length - 1 : null;
           window.scratchRun = { code, steps: res.steps, stdout: res.stdout, error: err, stopped: res.stopped || null, timeout: !!res.timeout, cap, current: 0,
             errorStep: errStep == null ? null : { index: errStep, line: err.line ?? res.steps[errStep].line, kind: err.type, message: err.message, variables: res.steps[errStep].after || res.steps[errStep].before || {} } };
           const n = res.steps.length;
@@ -1471,22 +1518,24 @@
           if (res.stopped === 'step_limit') status(window.scratchRun.capCalls
             ? `Stopped at the ${cap.toLocaleString()}-step limit with ${window.scratchRun.capCalls.toLocaleString()} calls stacked up. Frozen there; scrub back to watch the calls pile up.`
             : `Stopped at the ${cap.toLocaleString()}-step limit — this could be a loop that never ends, or just a long run. Frozen there; scrub back to watch it.`);
-          else if (res.timeout) status('Stopped after 2 seconds — probably a loop that never ends.');
+          else if (res.stopped === 'time_limit') status(`Stopped after ${TIME_LIMIT_S} seconds at step ${n} — scrub back to watch.`);
+          else if (res.timeout) { status('Stopped after 2 seconds: Python was still busy on one line.'); $('scratch-stackwrap').replaceChildren(stallCard()); }
           else if (window.scratchRun.recursion) status(`Python stopped the run: ${(window.scratchRun.recursion.depth - 1).toLocaleString()} calls deep, past its recursion limit. Showing the deepest step.`);
           else if (err) status(`${err.type} on line ${err.line ?? '?'}: ${err.message} — ${n} step${n === 1 ? '' : 's'} ran.`);
           else status(`Ran ${n} step${n === 1 ? '' : 's'}.`);
           markStale();   // edited while it ran: stale from the start
           if (n) { $('scratch-scrub').max = String(n - 1); $('scratch-scrubber').hidden = false; }
           // S13: a RecursionError freezes at max depth; S14: a step-cap run freezes on its cap step (the structure stuck mid-loop)
-          showStep(window.scratchRun.recursion ? window.scratchRun.recursion.step : res.stopped === 'step_limit' ? n - 1 : 0);
+          showStep(window.scratchRun.recursion ? window.scratchRun.recursion.step : res.stopped ? n - 1 : 0);
           revealStage();
         } finally { if (token === runToken) $('ctl-run').disabled = false; }
       }
-      // Stop: always live. Ends playback, kills the worker mid-run if one is running (fresh worker via the shim),
-      // puts the stage back to the pasted structure and clears the variables. The editor code is kept.
+      // Stop: always live. Ends playback, puts the stage back to the pasted structure and clears the variables. Only
+      // when a run is actually on the worker is the worker killed (a fresh one boots via the shim); an idle Stop
+      // leaves Python running, so the next Run is instant. The editor code is kept.
       async function stop() {
         runToken += 1; clearRunView(); $('ctl-run').disabled = false;
-        if (window.goatShimInfo && typeof window.goatShimInfo.restart === 'function') window.goatShimInfo.restart();
+        if (inFlight > 0 && window.goatShimInfo && typeof window.goatShimInfo.restart === 'function') window.goatShimInfo.restart();
         if (lastShown) render(lastShown);
         status('Stopped. Your code is still in the editor — press Run to run it again.');
       }
@@ -1496,6 +1545,24 @@
       $('ctl-fwd').addEventListener('click', () => { pause(); if (window.scratchRun) showStep(window.scratchRun.current + 1); });
       $('scratch-scrub').addEventListener('input', (e) => { pause(); if (window.scratchRun) showStep(Number(e.target.value)); });
       $('ctl-stop').addEventListener('click', stop);
+      // Keyboard: ← → step, Space play/pause, Home/End first/last step — not while typing (the code box, the input,
+      // the speed select, the scrubber) and not with a modifier. Space plays only when focus is on the page or a
+      // non-interactive element: on a focused button, link or radio it keeps its native meaning (presses that control).
+      document.addEventListener('keydown', (e) => {
+        if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
+        const t = e.target instanceof Element ? e.target : null;
+        if (t && (t.isContentEditable || /^(TEXTAREA|INPUT|SELECT)$/.test(t.tagName))) return;
+        const r = window.scratchRun; if (!r || !r.steps.length) return;
+        const go = { ArrowLeft: () => r.current - 1, ArrowRight: () => r.current + 1, Home: () => 0, End: () => r.steps.length - 1 }[e.key];
+        if (go) { e.preventDefault(); pause(); showStep(go()); return; }
+        if (e.key !== ' ' || e.shiftKey) return;
+        if (t && t.closest('button, a[href], summary, [role=button], [role=radio], [role=checkbox], [role=tab], [role=link]')) return;
+        e.preventDefault(); if (!e.repeat) (playing() ? pause() : play());
+      });
+      // Boot Python ahead of the first Run once the page has been idle a moment after load. The worker boots off the
+      // main thread, so the page itself paints as before.
+      const preboot = () => { shim().catch(() => {}); };
+      window.addEventListener('load', () => setTimeout(() => (window.requestIdleCallback ? requestIdleCallback(preboot, { timeout: 2000 }) : preboot()), 1000));
     })();
   </script>
 </body>
