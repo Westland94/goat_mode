@@ -570,7 +570,7 @@
         const run = window.scratchRun; if (!run || !run.list) return;
         const L = run.list, f = L.frames[k], box = $('scratch-render');
         const head = el('p', 'muted'); head.id = 'scratch-list-head';
-        if (!f.values) { head.textContent = `${L.name} isn't a list at this step${(run.steps[k].after || {})[L.name] === undefined ? ' — not defined yet' : ''}.`; box.replaceChildren(head); return; }
+        if (!f.values) { head.textContent = `${L.name} isn't ${current() === 'string' ? 'a string' : 'a list'} at this step${(run.steps[k].after || {})[L.name] === undefined ? ' — not defined yet' : ''}.`; box.replaceChildren(head); return; }
         if (f.values.length > CAP) { overCap(head, L.name, f.values.length, CAP, 'value'); box.replaceChildren(head); return; }   // S14: run-time cap
         const unit = strChars((run.steps[k].after || {})[L.name]) ? 'character' : 'value';   // sp18
         head.textContent = `${L.name} — ${f.values.length} ${unit}${f.values.length === 1 ? '' : 's'} · step ${k + 1}` + (f.cappedFrom ? ' · animations off (400-event cap)' : '');
@@ -1272,9 +1272,9 @@
             if (window.scratchRun.dict && window.scratchRun.dict.name === structure) window.scratchRun.dict = null;
           } else if (structure) {
             window.scratchRun.list = buildListFrames(window.scratchRun, structure);
-            // S13: code that never builds the list keeps the static stage — unless that's a paste the code doesn't use:
-            // then the device stays on and says the name isn't a list at this step
-            if (!window.scratchRun.list.frames.some((f) => f.values) && !(pasted && !usesPasted)) window.scratchRun.list = null;
+            // S13: with no paste, code that never builds a list keeps the stage as it is. With a paste, the device
+            // stays on and says the name isn't a list at that step — a run never shows the stale paste.
+            if (!window.scratchRun.list.frames.some((f) => f.values) && !pasted) window.scratchRun.list = null;
             window.scratchRun.pointers = buildPointers(window.scratchRun, structure, res.index_users || []);   // S10
             window.scratchRun.cursor = buildCursor(window.scratchRun, structure);   // anim-ic
           }

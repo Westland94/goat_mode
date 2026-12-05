@@ -114,6 +114,41 @@ const cellValues = (page) => page.evaluate(() => [...document.querySelectorAll('
     await settled(page);
     const noList = { head: await listHead(page), cells: await cellValues(page) };
     check(noList.cells.length === 0 && /^nums isn't a list at this step/.test(noList.head || ''), 'code without a list: the stage says so instead of showing the paste', noList);
+    // code that binds the pasted name to a non-list: the factual head at every step, never the paste
+    const allHeads = async () => {
+      while (!(await page.isDisabled('#ctl-back'))) await page.click('#ctl-back');
+      const out = [];
+      for (let i = 0; i < 50; i++) {
+        out.push({ head: await listHead(page), cells: (await cellValues(page)).length });
+        if (await page.isDisabled('#ctl-fwd')) break;
+        await page.click('#ctl-fwd');
+      }
+      return out;
+    };
+    await editMode(page);
+    await enter(page, 'list', '3, 1, 4');
+    await page.fill('#scratch-code', 'nums = 5\nprint(nums)\n');
+    await page.click('#ctl-run');
+    await settled(page);
+    const five = await allHeads();
+    check(five.length === 2 && five.every((s) => s.cells === 0 && s.head === "nums isn't a list at this step."), 'nums = 5 after a paste: no boxes, "nums isn\'t a list at this step." at every step', five);
+    await editMode(page);
+    check((await cellValues(page)).join() === '3,1,4', 'after Edit (no run loaded) the stage shows the paste again', await cellValues(page));
+    // the same for the String type
+    await enter(page, 'string', 'abc');
+    await page.fill('#scratch-code', 's = 5\nprint(s)\n');
+    await page.click('#ctl-run');
+    await settled(page);
+    const sFive = await allHeads();
+    check(sFive.every((s) => s.cells === 0 && s.head === "s isn't a string at this step."), 's = 5 after a string paste: "s isn\'t a string at this step." at every step', sFive);
+    await editMode(page);
+    await page.fill('#scratch-code', 'x = 1\n');
+    await page.click('#ctl-run');
+    await settled(page);
+    const sNone = await allHeads();
+    check(sNone.every((s) => s.cells === 0 && s.head === "s isn't a string at this step — not defined yet."), 'code without s after a string paste: "not defined yet", no paste', sNone);
+    await editMode(page);
+    await page.click('#type-list');
 
     // (d) graph input: int nodes, a-b both ways, a lone node; a DFS over it drives the graph device
     await editMode(page);
