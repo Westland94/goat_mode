@@ -210,6 +210,25 @@ def test_scratch_trace_keeps_stacks_for_programs_with_calls(routes):
     assert [st["depth"] for st in stacks] == [1, 1, 2, 2, 3, 3, 4, 4, 3, 2, 1, 1]
 
 
+def test_end_results_say_end_not_a_loop_label():
+    code = ("def total(nums):\n"
+            "    s = 0\n"
+            "    for v in nums:\n"
+            "        s += v\n"
+            "    return s\n"
+            "print(total([1, 2]))\n")
+    t = run_trace(code)
+    end = {"id": "E", "at": "end", "kind": "value"}
+    res = engine.evaluate_checkpoint(end, t, "3")
+    assert res["iteration"] == "end" and res["line"] == 6 and res["correct"] is True
+    assert t["steps"][-1]["iteration"] == 0          # the step's own label is unchanged
+    err = run_trace("for i in range(2):\n    x = 1 / (1 - i)\n")
+    res = engine.evaluate_checkpoint(end, err, "ZeroDivisionError")
+    assert res["iteration"] == "end" and res["line"] == 2
+    opts = engine.choice_options({"id": "999"}, end, t, run_trace(code.replace("s += v", "s = v")))
+    assert opts is not None and opts["options"][opts["correct"]] == "3"
+
+
 def test_scratch_trace_keeps_stacks_at_the_step_cap(routes):
     code = "def f(n):\n    return n + 1\ni = 0\nwhile True:\n    i = f(i)\n"
     out = call_route(routes, "/api/scratch-trace", {"code": code})["json"]

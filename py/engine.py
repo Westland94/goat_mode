@@ -624,10 +624,10 @@ def evaluate_checkpoint(cp, trace, prediction):
             res["real"] = printed if printed else "(nothing printed)"
             res["correct"] = same_value(prediction, printed, printed=True) if printed else (
                 str(prediction).strip().lower() in ("", "nothing", "(nothing printed)"))
+        # an end reveal is about the whole run: "line N, at the end of the run", not the last line's loop label
+        res["iteration"] = "end"
         if trace["steps"]:
-            last = trace["steps"][-1]
-            res["line"] = res["line"] or last["line"]
-            res["iteration"] = last["iteration"]
+            res["line"] = res["line"] or trace["steps"][-1]["line"]
         return res
 
     idx, step = find_step(trace, cp["at"])
