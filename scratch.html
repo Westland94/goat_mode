@@ -429,8 +429,30 @@
         }
         return out;
       }
-      // sp18: the stage's sequence — a list's top-level items, or a string's characters
-      const seqItems = (repr) => topItems(repr) || strChars(repr);
+      // sp18: the stage's sequence — a list's, tuple's or deque's top-level items, or a string's characters
+      const seqItems = (repr) => { const p = seqParse(repr); return p ? p.items : null; };
+      // a sequence repr → {kind: 'list' | 'tuple' | 'deque' | 'str', items, maxlen?}; null otherwise
+      function seqParse(repr) {
+        if (typeof repr !== 'string') return null;
+        const t = repr.trim(), list = topItems(t);
+        if (list) return { kind: 'list', items: list };
+        const tup = tupleItems(t); if (tup) return { kind: 'tuple', items: tup };
+        const m = t.match(/^deque\((\[[\s\S]*\])(?:, maxlen=(\d+))?\)$/), dq = m && topItems(m[1]);
+        if (dq) return { kind: 'deque', items: dq, ...(m[2] ? { maxlen: Number(m[2]) } : {}) };
+        const s = strChars(repr); return s ? { kind: 'str', items: s } : null;
+      }
+      function tupleItems(t) {   // "(1, 2)" / "(1,)" / "()" → items; null if not a tuple repr (a tuple repr always has a comma)
+        if (t[0] !== '(' || t[t.length - 1] !== ')') return null;
+        const body = t.slice(1, -1); if (!body.trim()) return [];
+        const parts = splitTop(body, ','); if (parts.length < 2) return null;
+        if (!parts[parts.length - 1].trim()) parts.pop();
+        return parts.map((x) => noAddress(x.trim()));
+      }
+      // a list of lists → its rows' items (rows may differ in length); null otherwise — a list of scalars stays a list
+      function gridRows(repr) {
+        const items = topItems(repr); if (!items || !items.length) return null;
+        const rows = items.map(topItems); return rows.every(Boolean) ? rows : null;
+      }
       function topItems(repr) {   // "[1, 'a,b', [2, 3]]" → ["1", "'a,b'", "[2, 3]"]; null if not a list repr
         if (typeof repr !== 'string') return null;
         const t = repr.trim(); if (t[0] !== '[' || t[t.length - 1] !== ']') return null;
@@ -465,13 +487,30 @@
         const i = total < 0 ? len + total : total;
         return i >= 0 && i < len ? i : null;
       }
-      function readsOn(lineText, name, vars, len) {
+      // where a plain assignment's `=` is on the line (its target is a write, not a read); -1 for none or an augmented one
+      function plainAssignAt(lineText) {
         const eq = lineText.search(/(?<![=!<>+\-*/%&|^@:])=(?!=)/);
-        const aug = /^\s*[^=]*?[+\-*/%&|^@]=(?!=)/.test(lineText);
+        return /^\s*[^=]*?[+\-*/%&|^@]=(?!=)/.test(lineText) ? -1 : eq;
+      }
+      function readsOn(lineText, name, vars, len) {
+        const eq = plainAssignAt(lineText);
         const re = new RegExp(`\\b${name}\\s*\\[([^\\[\\]:]+)\\]`, 'g'), out = new Set();
         let m; while ((m = re.exec(lineText))) {
-          if (eq !== -1 && m.index < eq && !aug) continue;      // a plain assignment target is a write, not a read
+          if (eq !== -1 && m.index < eq) continue;      // a plain assignment target is a write, not a read
           const i = evalIndex(m[1], vars, name, len); if (i !== null) out.add(i);
+        }
+        return [...out];
+      }
+      // `name[r][c]` reads on a line → ["r,c", …] for the cells of `rows`; r and c evaluated like readsOn's index
+      // (in c, len(name) is the row count)
+      function gridReads(lineText, name, vars, rows) {
+        const eq = plainAssignAt(lineText), S = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp(`\\b${S}\\s*\\[([^\\[\\]:]+)\\]\\s*\\[([^\\[\\]:]+)\\]`, 'g'), out = new Set();
+        let m; while ((m = re.exec(lineText))) {
+          if (eq !== -1 && m.index < eq) continue;
+          const r = evalIndex(m[1], vars, name, rows.length); if (r === null) continue;
+          const c = evalIndex(m[2].replace(new RegExp(`len\\(\\s*${S}\\s*\\)`, 'g'), String(rows.length)), vars, name, rows[r].length);
+          if (c !== null) out.add(`${r},${c}`);
         }
         return [...out];
       }
@@ -521,9 +560,16 @@
         const lines = run.code.split('\n');
         let events = 0, capped = false, nextId = 0, pv = null, pid = null;
         const fresh = () => nextId++;
+        const spend = (f, n) => {   // the 400-event cap, counted along the stream
+          if (!capped && events + n <= EVENT_CAP) { events += n; f.animate = n > 0; } else if (n) capped = true;
+          f.cappedFrom = capped; return f;
+        };
         return { name, frames: run.steps.map((st) => {
-          const after = seqItems((st.after || {})[name]), before = seqItems((st.before || {})[name]);   // sp18: list or str
-          const f = { values: after, writes: [], added: [], removed: [], reads: [], animate: false };
+          const A = (st.after || {})[name], B = (st.before || {})[name];
+          const other = setFrame(A, B) || gridFrame(A, B, lines[st.line - 1] || '', name, st.before || {});
+          if (other) { pv = null; pid = null; return spend(other, other.events); }   // a set or a grid: no value tiles
+          const P = seqParse(A), after = P ? P.items : null, before = seqItems(B);   // sp18: list, tuple, deque or str
+          const f = { values: after, kind: P && P.kind, maxlen: P && P.maxlen, writes: [], added: [], removed: [], reads: [], animate: false };
           if (!after) return f;
           if (before) {
             const nb = before.length, na = after.length;
@@ -552,12 +598,42 @@
             // reappear (no ghost, no pulses).
             if (nb > CAP) { f.writes = []; f.added = []; f.removed = []; f.reads = []; }
           } else f.added = after.map((_, i) => i);                         // the list appears at this step
-          const n = f.writes.length + f.added.length + f.removed.length + f.reads.length;
-          if (!capped && events + n <= EVENT_CAP) { events += n; f.animate = n > 0; } else if (n) capped = true;
-          f.cappedFrom = capped;
+          spend(f, f.writes.length + f.added.length + f.removed.length + f.reads.length);
           f.ids = tileIds(pv, pid, before, after, fresh, f.slice || null); pv = after; pid = f.ids;   // anim-3 (+ sp26 slice shrink)
           return f;
         }), events };
+      }
+      // a set at this step: unordered chips; added / removed by value. `events` counts toward the 400 cap.
+      function setFrame(A, B) {
+        const after = setItems(A); if (!after) return null;
+        const before = setItems(B), had = new Set(before || []), has = new Set(after);
+        const f = { kind: 'set', values: after, added: after.filter((v) => !had.has(v)), removed: (before || []).filter((v) => !has.has(v)), animate: false };
+        if (before && before.length > CAP) { f.added = []; f.removed = []; }   // nothing was drawn before (over the cap)
+        f.events = f.added.length + f.removed.length; return f;
+      }
+      // a list of lists at this step: cells written ("r,c"), cells read on the line ("r,c"), rows added / removed
+      // (found like the list device's pure insert / pop, by whole-row values). `events` counts toward the 400 cap.
+      function gridFrame(A, B, lineText, name, vars) {
+        const rows = gridRows(A); if (!rows) return null;
+        const prev = gridRows(B), f = { kind: 'grid', rows, writes: [], reads: [], added: [], removed: [], animate: false };
+        const over = (g) => g.length > CAP || g.some((r) => r.length > CAP);
+        if (!prev) f.added = rows.map((_, r) => r);
+        else if (!over(prev)) {
+          const key = (r) => r.join('\u0001'), nb = prev.length, na = rows.length;
+          const cellWrites = (r, q) => rows[r].forEach((v, c) => { if (prev[q][c] !== v) f.writes.push(`${r},${c}`); });
+          let p = 0; while (p < nb && p < na && key(prev[p]) === key(rows[p])) p++;
+          let sfx = 0; while (sfx < nb - p && sfx < na - p && key(prev[nb - 1 - sfx]) === key(rows[na - 1 - sfx])) sfx++;
+          if (na === nb) for (let r = 0; r < na; r++) cellWrites(r, r);
+          else if (na > nb && p + sfx >= nb) for (let r = p; r < p + (na - nb); r++) f.added.push(r);
+          else if (na < nb && p + sfx >= na) for (let r = p; r < p + (nb - na); r++) f.removed.push({ at: r, cells: prev[r] });
+          else {
+            for (let r = 0; r < Math.min(na, nb); r++) cellWrites(r, r);
+            for (let r = nb; r < na; r++) f.added.push(r);
+            for (let r = na; r < nb; r++) f.removed.push({ at: r, cells: prev[r] });
+          }
+          f.reads = gridReads(lineText, name, vars, prev).filter((rc) => !f.writes.includes(rc));
+        }
+        f.events = f.writes.length + f.reads.length + f.added.length + f.removed.length; return f;
       }
       // S14: the paste caps (25 values / 14 nodes) re-checked at run time. Code can build a bigger structure than the
       // paste allowed; at a step where it's over the cap the device draws nothing for it and says so plainly (never a
@@ -570,10 +646,13 @@
         const run = window.scratchRun; if (!run || !run.list) return;
         const L = run.list, f = L.frames[k], box = $('scratch-render');
         const head = el('p', 'muted'); head.id = 'scratch-list-head';
+        if (f.kind === 'grid') { drawGrid(k, L, f, head); return; }
+        if (f.kind === 'set') { drawSet(k, L, f, head); return; }
         if (!f.values) { head.textContent = `${L.name} isn't ${current() === 'string' ? 'a string' : 'a list'} at this step${(run.steps[k].after || {})[L.name] === undefined ? ' — not defined yet' : ''}.`; box.replaceChildren(head); return; }
         if (f.values.length > CAP) { overCap(head, L.name, f.values.length, CAP, 'value'); box.replaceChildren(head); return; }   // S14: run-time cap
-        const unit = strChars((run.steps[k].after || {})[L.name]) ? 'character' : 'value';   // sp18
-        head.textContent = `${L.name} — ${f.values.length} ${unit}${f.values.length === 1 ? '' : 's'} · step ${k + 1}` + (f.cappedFrom ? ' · animations off (400-event cap)' : '');
+        const unit = f.kind === 'str' ? 'character' : 'value';   // sp18
+        const type = f.kind === 'tuple' ? 'tuple, ' : f.kind === 'deque' ? `deque${f.maxlen != null ? ` (maxlen ${f.maxlen})` : ''}, ` : '';
+        head.textContent = `${L.name} — ${type}${f.values.length} ${unit}${f.values.length === 1 ? '' : 's'} · step ${k + 1}` + (f.cappedFrom ? ' · animations off (400-event cap)' : '');
         const row = el('div', 'sp-cells sp-live'); row.id = 'scratch-cells'; row.dataset.kind = 'list'; row.dataset.step = k;
         const a = f.animate;
         const cells = f.values.map((v, i) => {
@@ -587,6 +666,46 @@
         }
         row.append(...cells); box.replaceChildren(head, row);
         drawPointers(k);   // S10: markers under the boxes + the band + the toggles
+      }
+      const capNote = (f) => (f.cappedFrom ? ' · animations off (400-event cap)' : '');
+      const plural = (n, unit) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+      // the grid device: a list of lists as rows of cells, row indices on the left, column indices on top
+      function drawGrid(k, L, f, head) {
+        const box = $('scratch-render'), R = f.rows.length, C = Math.max(0, ...f.rows.map((r) => r.length));
+        if (R > CAP) { overCap(head, L.name, R, CAP, 'row'); box.replaceChildren(head); return; }
+        if (C > CAP) { overCap(head, L.name, C, CAP, 'column'); box.replaceChildren(head); return; }
+        head.textContent = `${L.name} — list of lists, ${plural(R, 'row')} × ${plural(C, 'column')} · step ${k + 1}` + capNote(f);
+        const g = el('div', 'sp-grid'); g.id = 'scratch-grid'; g.dataset.step = k; g.dataset.rows = R; g.dataset.cols = C;
+        g.style.setProperty('--cols', String(C));
+        g.append(el('span', 'sp-idx'), ...Array.from({ length: C }, (_, c) => el('span', 'sp-idx', String(c))));
+        const a = f.animate, rows = f.rows.map((cells, r) => ({ r, cells }));
+        if (a) for (const x of [...f.removed].sort((p, q) => q.at - p.at)) rows.splice(Math.min(x.at, rows.length), 0, { r: null, cells: x.cells });
+        for (const { r, cells } of rows) {
+          const gone = r === null, rowCls = gone ? ' gone sp-gone-row' : a && f.added.includes(r) ? ' added' : '', ghost = gone ? ' sp-gone-row' : '';
+          g.append(el('span', 'sp-idx' + ghost, gone ? '×' : String(r)));
+          for (let c = 0; c < C; c++) {
+            if (c >= cells.length) { g.append(el('span', 'sp-grid-pad' + ghost)); continue; }
+            const rc = `${r},${c}`, cell = el('div', 'sp-cell' + rowCls + (a && f.writes.includes(rc) ? ' write' : '') + (a && f.reads.includes(rc) ? ' read' : ''));
+            if (gone) cell.setAttribute('aria-hidden', 'true'); else { cell.dataset.row = r; cell.dataset.col = c; }
+            cell.append(el('div', 'sp-val', cells[c])); g.append(cell);
+          }
+        }
+        box.replaceChildren(head, g);
+      }
+      // the set device: unordered chips, no indices
+      function drawSet(k, L, f, head) {
+        const box = $('scratch-render'), n = f.values.length;
+        if (n > CAP) { overCap(head, L.name, n, CAP, 'value'); box.replaceChildren(head); return; }
+        head.textContent = `${L.name} — set, ${plural(n, 'value')} · step ${k + 1}` + capNote(f);
+        const row = el('div', 'sp-cells sp-set'); row.id = 'scratch-set'; row.dataset.step = k;
+        const chip = (v, cls) => {
+          const c = el('div', 'sp-cell' + cls); c.dataset.value = v;
+          if (cls === ' gone') c.setAttribute('aria-hidden', 'true'); else c.dataset.motion = `chip:${v}`;
+          c.append(el('div', 'sp-val', v)); return c;
+        };
+        for (const v of f.values) row.append(chip(v, f.animate && f.added.includes(v) ? ' added' : ''));
+        if (f.animate) for (const v of f.removed) row.append(chip(v, ' gone'));
+        box.replaceChildren(head, row);
       }
       // ---- Scratch S10: pointers + the window band — app/SCRATCHPAD-POINTERS.md, exactly (S2; fesp02/pointers.py is
       // the reference). Evaluated on steps[k].after:
@@ -787,23 +906,66 @@
         }
         return out;
       }
-      function buildDictFrames(run) {
+      // a dict-like repr → {type, entries}: a dict, Counter, OrderedDict (either repr form) or defaultdict (any
+      // default factory); null otherwise. type is 'dict', 'Counter', 'OrderedDict' or 'defaultdict(<factory>)'.
+      function dictLike(repr) {
+        if (typeof repr !== 'string') return null;
+        const t = noAddress(repr).trim();
+        if (t[0] === '{') { const e = dictEntries(t); return e && { type: 'dict', entries: e }; }
+        const m = t.match(/^(Counter|OrderedDict|defaultdict)\(([\s\S]*)\)$/); if (!m) return null;
+        let type = m[1], body = m[2].trim();
+        if (type === 'defaultdict') {   // defaultdict(<class 'list'>, {...}) — the dict is the last top-level part
+          const parts = splitTop(body, ','); if (parts.length < 2) return null;
+          type = `defaultdict(${factoryName(parts.slice(0, -1).join(',').trim())})`; body = parts[parts.length - 1].trim();
+        }
+        if (!body) return { type, entries: [] };   // Counter() / OrderedDict()
+        if (body[0] === '{') { const e = dictEntries(body); return e && { type, entries: e }; }
+        const pairs = topItems(body); if (!pairs || type !== 'OrderedDict') return null;   // OrderedDict([('a', 1), …])
+        const entries = [];
+        for (const p of pairs) { const kv = tupleItems(p); if (!kv || kv.length !== 2) return null; entries.push(kv); }
+        return { type, entries };
+      }
+      function factoryName(f) {   // "<class 'list'>" → list, "<function <lambda>>" → lambda, "None" → None
+        const c = f.match(/^<class '(?:[\w.]*\.)?(\w+)'>$/); if (c) return c[1];
+        const fn = f.match(/^<(?:function|built-in function|built-in method) (.+)>$/); if (fn) return fn[1] === '<lambda>' ? 'lambda' : fn[1];
+        return f;
+      }
+      // every variable holding something dict-like at the run's last step, in definition order
+      function dictNames(run) {
         const last = run.steps.length ? (run.steps[run.steps.length - 1].after || {}) : {};
-        const name = Object.keys(last).find((n) => dictEntries(last[n]) !== null);
-        if (!name) return null;
+        return Object.keys(last).filter((n) => dictLike(last[n]) !== null);
+      }
+      function buildDictFrames(run, name) {   // its own 400-event cap per dict
         let events = 0, capped = false;
         return { name, frames: run.steps.map((st) => {
-          const after = dictEntries((st.after || {})[name]), before = dictEntries((st.before || {})[name]);
-          const f = { entries: after, added: [], updated: [], removed: [], animate: false };
+          const A = dictLike((st.after || {})[name]), Bd = dictLike((st.before || {})[name]);
+          const after = A && A.entries, before = Bd && Bd.entries;
+          const f = { entries: after, type: A && A.type, added: [], updated: [], removed: [], animate: false };
           if (!after) return f;
-          const B = new Map(before || []), A = new Map(after);
+          const B = new Map(before || []), Am = new Map(after);
           for (const [k, v] of after) { if (!B.has(k)) f.added.push(k); else if (B.get(k) !== v) f.updated.push(k); }
-          (before || []).forEach(([k, v], i) => { if (!A.has(k)) f.removed.push([k, v, i]); });   // anim-4: + its slot in the old order
+          (before || []).forEach(([k, v], i) => { if (!Am.has(k)) f.removed.push([k, v, i]); });   // anim-4: + its slot in the old order
           const n = f.added.length + f.updated.length + f.removed.length;
           if (!capped && events + n <= EVENT_CAP) { events += n; f.animate = n > 0; } else if (n) capped = true;
           f.cappedFrom = capped;
           return f;
         }), events };
+      }
+      function dictFrames(run, name) {   // built once per name, on demand (the picker)
+        run.dictCache = run.dictCache || {};
+        return run.dictCache[name] || (run.dictCache[name] = buildDictFrames(run, name));
+      }
+      function dictPicker(run, D) {   // more than one dict-like variable: buttons to pick which one is drawn
+        const bar = el('div', 'sp-ptr-toggles'); bar.id = 'scratch-dict-pick';
+        bar.setAttribute('role', 'radiogroup'); bar.setAttribute('aria-label', 'Which dict to draw');
+        bar.append(el('span', 'muted', 'Show:'));
+        for (const n of run.dictNames) {
+          const b = el('button', 'btn sp-ptr-toggle' + (n === D.name ? '' : ' ghost'), n);
+          b.type = 'button'; b.dataset.dict = n; b.setAttribute('role', 'radio'); b.setAttribute('aria-checked', String(n === D.name));
+          b.addEventListener('click', () => { run.dict = dictFrames(run, n); drawDict(run.current); });
+          bar.append(b);
+        }
+        return bar;
       }
       function drawDict(k) {
         const run = window.scratchRun; if (!run || !run.dict) return;
@@ -813,16 +975,18 @@
         // (String / no-paste: the cards sit under whatever the stage shows; List: under the live boxes)
         const sec = el('div', 'sp-dict'); sec.id = 'scratch-dict'; sec.dataset.name = D.name; sec.dataset.step = k;
         const head = el('p', 'muted'); head.id = 'scratch-dict-head';
-        if (!f.entries) { head.textContent = `${D.name} isn't a dict at this step${(run.steps[k].after || {})[D.name] === undefined ? ' — not defined yet' : ''}.`; sec.append(head); box.append(sec); return; }
-        if (f.entries.length > CAP) { overCap(head, D.name, f.entries.length, CAP, 'key'); sec.append(head); box.append(sec); return; }   // S14: run-time cap
-        head.textContent = `${D.name} — ${f.entries.length} key${f.entries.length === 1 ? '' : 's'}` + (run.list ? '' : ` · step ${k + 1}`) + (f.cappedFrom ? ' · animations off (400-event cap)' : '');
+        sec.append(head); if ((run.dictNames || []).length > 1) sec.append(dictPicker(run, D));
+        box.append(sec);
+        if (!f.entries) { head.textContent = `${D.name} isn't a dict at this step${(run.steps[k].after || {})[D.name] === undefined ? ' — not defined yet' : ''}.`; return; }
+        if (f.entries.length > CAP) { overCap(head, D.name, f.entries.length, CAP, 'key'); return; }   // S14: run-time cap
+        head.textContent = `${D.name} — ${f.type === 'dict' ? '' : f.type + ', '}${plural(f.entries.length, 'key')}` + (run.list ? '' : ` · step ${k + 1}`) + capNote(f);
         const grid = el('div', 'sp-cards'); grid.id = 'scratch-cards';
         const a = f.animate;
         const card = (key, val, cls) => { const c = el('div', 'sp-card' + cls); c.dataset.key = key; if (!cls.includes('gone')) c.dataset.motion = `card:${key}`; c.append(el('div', 'sp-key', key), el('div', 'sp-cv', val)); return c; };
         for (const [key, val] of f.entries) grid.append(card(key, val, (a && f.added.includes(key) ? ' added' : '') + (a && f.updated.includes(key) ? ' updated' : '')));
         // anim-4: the deleted card's ghost sits in its OLD slot and shrinks out there, so the cards after it close the gap
         if (a) for (const [key, val, at] of f.removed) { const g = card(key, val, ' gone'); g.setAttribute('aria-hidden', 'true'); grid.insertBefore(g, grid.children[at] || null); }
-        sec.append(head, grid); box.append(sec);
+        sec.append(grid);
       }
       // ---- Scratch S12: the graph device — assembly + traversal, from the stored stream only. Roles (all from the
       // trace + the worker's static walk, routes.py _index_users / _walk_roles; no problem-specific names):
@@ -1193,6 +1357,7 @@
         $('scratch-stackwrap').replaceChildren();   // S13
         $('scratch-output').hidden = true; $('scratch-stdout').textContent = '';   // sp24: no stale output after Stop / Edit / a new Run
         if (lastShown) render(lastShown);   // S9: the stage goes back to the pasted structure (never touches the editor)
+        else { const p = el('p', 'muted mt', 'Your structure will appear here.'); p.id = 'scratch-empty'; $('scratch-render').replaceChildren(p); }   // no paste: never the last run's device
       }
       // sp18: the first top-level `name = [` / `name = '` / `name = "` line in the code — the worker's first guess
       function staticGuess(code) { const m = code.match(/^([A-Za-z_]\w*)\s*=\s*(?:\[|'|"|[rbuRBU]?"|[rbuRBU]?')/m); return m ? m[1] : null; }
@@ -1206,14 +1371,18 @@
         for (const m of code.matchAll(/^[ \t]*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*(?:[-+*/%&|^@]|\/\/|\*\*|<<|>>)?=(?!=)/gm)) m[1].split(',').forEach((n) => assigned.add(n.trim()));
         return new Set([...targets].filter((n) => !assigned.has(n)));
       }
+      // A list, str, tuple or deque wins; with none of those, the first set (a BFS's `seen` never beats its deque).
       function promote(res, code) {
-        const seen = new Set(), skip = iterationOnly(code || '');
-        for (let k = 0; k < (res.steps || []).length; k++) {
-          if (res.stacks && res.stacks[k] && res.stacks[k].depth > 1) continue;
-          for (const [name, rep] of Object.entries(res.steps[k].after || {})) {
-            if (seen.has(name)) continue; seen.add(name);
-            if (skip.has(name)) continue;   // sp29
-            if (seqItems(rep) !== null) return name;
+        const skip = iterationOnly(code || '');
+        for (const fits of [(rep) => seqItems(rep) !== null, (rep) => setItems(rep) !== null]) {
+          const seen = new Set();
+          for (let k = 0; k < (res.steps || []).length; k++) {
+            if (res.stacks && res.stacks[k] && res.stacks[k].depth > 1) continue;
+            for (const [name, rep] of Object.entries(res.steps[k].after || {})) {
+              if (seen.has(name)) continue; seen.add(name);
+              if (skip.has(name)) continue;   // sp29
+              if (fits(rep)) return name;
+            }
           }
         }
         return null;
@@ -1266,15 +1435,17 @@
           const capStack = res.stopped === 'step_limit' && res.stacks && n ? res.stacks[n - 1] : null;
           if (capStack && capStack.depth >= 50 && capStack.depth > res.stacks[Math.floor((n - 1) / 2)].depth) window.scratchRun.capCalls = capStack.depth - 1;   // calls: the main program's frame is not one
           // S9: the list device runs for the List type, on the pasted list's name (S4 contract: nums)
-          window.scratchRun.dict = buildDictFrames(window.scratchRun);   // S11: null when no dict is built
+          // S11: the dict device draws the first dict-like variable at the last step (null when none); a picker switches
+          // between them. The graph device's own graph is not one of them.
+          window.scratchRun.dictNames = dictNames(window.scratchRun).filter((nm) => !(structure && current() === 'graph' && nm === structure));
+          window.scratchRun.dict = window.scratchRun.dictNames.length ? dictFrames(window.scratchRun, window.scratchRun.dictNames[0]) : null;
           if (structure && current() === 'graph') {   // S12: the graph device (the dict device skips the graph itself)
             window.scratchRun.graph = buildGraphFrames(window.scratchRun, structure, res, usesPasted && lastShown && lastShown.type === 'graph' ? lastShown.nodes.map(nodeRepr) : []);
-            if (window.scratchRun.dict && window.scratchRun.dict.name === structure) window.scratchRun.dict = null;
           } else if (structure) {
             window.scratchRun.list = buildListFrames(window.scratchRun, structure);
             // S13: with no paste, code that never builds a list keeps the stage as it is. With a paste, the device
             // stays on and says the name isn't a list at that step — a run never shows the stale paste.
-            if (!window.scratchRun.list.frames.some((f) => f.values) && !pasted) window.scratchRun.list = null;
+            if (!window.scratchRun.list.frames.some((f) => f.values || f.rows) && !pasted) window.scratchRun.list = null;
             window.scratchRun.pointers = buildPointers(window.scratchRun, structure, res.index_users || []);   // S10
             window.scratchRun.cursor = buildCursor(window.scratchRun, structure);   // anim-ic
           }
