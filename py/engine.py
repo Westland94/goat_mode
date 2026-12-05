@@ -99,6 +99,8 @@ def validate_problem(p):
             for j, ch in enumerate(cp.get("choices") or [None]):
                 if not isinstance(ch, dict) or "label" not in ch or "match" not in ch:
                     errors.append(f"missing field 'checkpoints[{i}].choices[{j}].label/match'")
+    if "judging_note" in p and not (isinstance(p["judging_note"], str) and p["judging_note"].strip()):
+        errors.append("judging_note must be a non-empty string (it's optional)")
     errors += validate_flow(p)
     return errors
 
@@ -399,7 +401,7 @@ def strict_equal(a, b):
     return a == b
 
 
-def same_value(answer, actual_repr, printed=False, output=False):
+def same_value(answer, actual_repr, printed=False, output=False, seq_lenient=False):
     """Equality between what Andrew typed and the real value (a repr, or printed text if printed=True).
 
     Numbers are type-aware (3 vs 3.0, True vs 1 differ). Lenient only about notation:
@@ -409,6 +411,8 @@ def same_value(answer, actual_repr, printed=False, output=False):
     Inside a line that isn't a literal, a run of spaces counts as one, never as none. output=True is for
     program output (checks, the end of a run), where that is all; otherwise the text is a repr Andrew
     typed, and spacing around punctuation doesn't count (deque([1,2]) is deque([1, 2])).
+    seq_lenient=True (LeetCode-section checks): a printed tuple and list are the same answer at the top level of
+    a line, as LeetCode accepts either as a returned sequence; elements stay strict, nested ones included.
     """
     if answer is None:
         return False
@@ -420,16 +424,19 @@ def same_value(answer, actual_repr, printed=False, output=False):
     if len(got) != len(want):
         return False
     if len(got) <= 1:
-        return _same_line(answer, actual_repr, output)
-    return all(_same_line(g, w, output) for g, w in zip(got, want))
+        return _same_line(answer, actual_repr, output, seq_lenient)
+    return all(_same_line(g, w, output, seq_lenient) for g, w in zip(got, want))
 
 
-def _same_line(answer, actual_repr, output):
+def _same_line(answer, actual_repr, output, seq_lenient=False):
     """One value (or one line of output): literals compare as values, else as text."""
     answer, actual_repr = answer.strip(), actual_repr.strip()
     ok_a, a = _literal(answer)
     ok_b, b = _literal(actual_repr)
     if ok_a and ok_b:
+        # a written tuple or list on both sides: 0, 1 is a tuple to literal_eval, but not a printed sequence
+        if seq_lenient and {type(a), type(b)} == {list, tuple} and answer[0] in "([" and actual_repr[0] in "([":
+            return len(a) == len(b) and all(strict_equal(x, y) for x, y in zip(a, b))
         return strict_equal(a, b)
     if ok_b and isinstance(b, str):  # typed ana for 'ana'
         return answer.strip("'\"") == b
@@ -734,7 +741,9 @@ def evaluate(code, data, checkpoints, predictions):
 
 # ---------------------------------------------------------------- checks (does the code do what we meant?)
 
-def run_checks(code, checks, session=None):
+def run_checks(code, checks, session=None, seq_lenient=False):
+    """Run code on each check's input; pass = what it prints matches expected (same_value, output=True).
+    seq_lenient: a top-level tuple/list difference doesn't count (LeetCode-section problems)."""
     out = []
     for c in checks:
         t = run_trace(code, c["input"], session=session)
@@ -744,7 +753,7 @@ def run_checks(code, checks, session=None):
             passed = False
         else:
             got_text = got if got else "(nothing printed)"
-            passed = same_value(got, c["expected"], output=True)
+            passed = same_value(got, c["expected"], output=True, seq_lenient=seq_lenient)
         out.append({"input": c["input"], "expected": c["expected"], "got": got_text, "pass": passed})
     return {"results": out, "all_pass": all(r["pass"] for r in out)}
 

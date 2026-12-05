@@ -209,6 +209,19 @@ function editor(initial, id = "editor") {
   return h("div", { class: "editor" }, gutter, ta, mirror);
 }
 
+// "How it's judged": where the input lives, how the problem's own fix unpacks it (a top-level `a, b = name` line),
+// and that checks read what the code PRINTS. p.judging_note replaces the print sentence where the generic one is wrong.
+function judgingNote(p, data) {
+  const name = data.name;
+  let preview = `${name} = ${pyRepr(data.value)}`;
+  if (preview.length > 90) preview = preview.slice(0, 89) + "…";
+  const m = ((p.fix && p.fix.recommended) || "").match(new RegExp(`^(\\w+(?:\\s*,\\s*\\w+)+)\\s*=\\s*${name}\\s*$`, "m"));
+  return h("p", { class: "muted", id: "judging-note" },
+    h("b", {}, "How it's judged: "), "your code gets the input as ", h("code", {}, name), " — here ", h("code", {}, preview), ". ",
+    m ? ["Unpack it first: ", h("code", {}, `${m[1]} = ${name}`), ". "] : null,
+    p.judging_note || "It's judged on what it prints: end with print(...) of your answer.");
+}
+
 // a code card's heading: "name = literal", or (Task 192) a block's own title when it has no named data
 function dataHeading(data) { return data && data.name ? `${data.name} = ${pyRepr(data.value)}` : (data && data.title) || "The program"; }
 function iterLabel(it) {
@@ -459,7 +472,7 @@ async function arenaSolve(pid) {
     job,
     dataCard({ name, value }, "The data (the visible test)"),
     h("div", { class: "card", id: "arena-expect" }, h("h3", {}, "Expected output"), h("code", {}, expectedText)),
-    h("div", { class: "card" }, h("h3", {}, `Your code (the data is already in ${name})`), ed,
+    h("div", { class: "card" }, h("h3", {}, `Your code (the data is already in ${name})`), judgingNote(p, { name, value }), ed,
       h("div", { class: "row mt" }, run, submit)),
     out, hiddenOut);
 }
@@ -985,7 +998,7 @@ function beatFix() {
     }
   } }, "Run checks");
   const fixEx = p.explain && p.explain.fix ? fixPatternCard(p) : null;
-  show(fixEx, h("div", { class: "card" }, h("h3", {}, "Edit the code"), ed,
+  show(fixEx, h("div", { class: "card" }, h("h3", {}, "Edit the code"), judgingNote(p, p.data), ed,
     h("div", { class: "row mt" }, run, hints.node)), out);
 }
 
@@ -1188,7 +1201,7 @@ async function followUpFix(ev) {
     }
   } }, "Run checks");
   const skip = h("button", { class: "link", id: "fu-skip", onclick: () => done(false, ed.querySelector("textarea").value) }, "Leave it for now");
-  show(dataCard(fu.data, "New data"), h("div", { class: "card" }, ed, h("div", { class: "row mt" }, run, hint, skip)), out);
+  show(dataCard(fu.data, "New data"), h("div", { class: "card" }, judgingNote(p, fu.data), ed, h("div", { class: "row mt" }, run, hint, skip)), out);
 }
 
 // G6d (Task 124): the follow-up replay pill — his code on the follow-up's NEW data, run=fix, new tab.
@@ -1238,7 +1251,7 @@ function beatWriteCold() {
       },
     });
   } }, "Done — run it");
-  show(dataCard(p.data), h("div", { class: "card" }, h("h3", {}, `Your code (the data is already in ${p.data.name})`), ed,
+  show(dataCard(p.data), h("div", { class: "card" }, h("h3", {}, `Your code (the data is already in ${p.data.name})`), judgingNote(p, p.data), ed,
     h("div", { class: "row mt" }, btn, hints.node)));
 }
 
@@ -1333,7 +1346,7 @@ function beatInstinct() {
     } }, "Predict what it prints")));
   } }, "Run checks");
   show(dataCard(p.data, undefined, { compact: true }),
-    h("div", { class: "card" }, h("h3", {}, "Your first version"), ed, h("div", { class: "row mt" }, run, hints.node)), out);
+    h("div", { class: "card" }, h("h3", {}, "Your first version"), judgingNote(p, p.data), ed, h("div", { class: "row mt" }, run, hints.node)), out);
 }
 
 function beatOptimizeWhy() {
