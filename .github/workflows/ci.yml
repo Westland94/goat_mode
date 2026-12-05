@@ -30,3 +30,6 @@ jobs:
       - run: node scratch.smoke.js
         env:
           PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
+      - run: node isolation.smoke.js
+        env:
+          PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide

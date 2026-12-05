@@ -22,6 +22,7 @@ import ast
 import builtins
 import io
 import json
+import os
 import re
 import sys
 
@@ -51,11 +52,33 @@ def _input(prompt=""):
     raise InputNotSupported(INPUT_MESSAGE)
 
 
+# The app's own modules: everything next to this file (in the worker, all of /app) plus the worker's routes.
+# User code can't import them, so it can't reach the grader with a plain `import engine`. This is a study tool,
+# not a sandbox: what user code changes by other means is put back after each run (routes._isolate).
+_HERE = os.path.dirname(os.path.abspath(__file__))
+APP_MODULES = frozenset({"engine", "tracer", "routes", "stage_emitter", "stage_check"} | {
+    n[:-3] if n.endswith(".py") else n for n in os.listdir(_HERE)
+    if not n.startswith((".", "_")) and (n.endswith(".py") or os.path.isdir(os.path.join(_HERE, n)))})
+_real_import = builtins.__import__
+
+
 def _user_builtins():
-    """A copy of the builtins module with input() replaced; the real builtins module is left alone."""
+    """A copy of the builtins module with input() replaced and a guarded __import__; the real builtins module
+    is left alone. `import builtins` in user code gets this copy, so patching it changes only the user's run."""
     mod = type(builtins)("builtins")
     mod.__dict__.update(builtins.__dict__)
     mod.input = _input
+
+    def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if level == 0:
+            top = name.partition(".")[0]
+            if top in APP_MODULES:
+                raise ModuleNotFoundError(f"No module named {top!r}", name=top)
+            if name == "builtins":
+                return mod
+        return _real_import(name, globals, locals, fromlist, level)
+
+    mod.__import__ = guarded_import
     return mod
 
 

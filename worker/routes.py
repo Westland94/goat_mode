@@ -4,6 +4,7 @@ UNCHANGED. The only adaptation: engine.run_trace is rebound to call tracer.run_o
 D1/D2) — no subprocess, no wall-clock kill (D3 is the shim's job, P4); the in-process 2000-step limit stays.
 Progress and today come in with each call (D7/D11) and changed progress goes back out — no file I/O.
 /api/intro_seen never reaches here: the worker answers it in JS (PORT-PLAN §5, route 10)."""
+import builtins
 import copy
 import datetime as dt
 import json
@@ -131,15 +132,93 @@ def _run_trace(code, data=None, session=None):
     # The recursion limit counts every frame on the stack, the worker's own too. Set it relative to here, so the
     # user's module frame and its calls get Python's usual 1,000 wherever this runs from; put it back after,
     # also when the user's code changed it.
-    saved_limit = sys.getrecursionlimit()
+    req = {"code": code, "data": copy.deepcopy(data or {})}
+    undo = _isolate()   # whatever the user's code changes in the app's modules or interpreter state is put back
+    set_limit, saved_limit = sys.setrecursionlimit, sys.getrecursionlimit()
     sys.setrecursionlimit(_stack_depth() + 1 + USER_RECURSION_LIMIT + TRACER_FRAMES)   # +1: tracer.run_one's frame
     try:
-        traced = tracer.run_one({"code": code, "data": copy.deepcopy(data or {})})
+        traced = tracer.run_one(req)
     finally:
-        sys.setrecursionlimit(saved_limit)
+        set_limit(saved_limit)   # first: a user limit of 50 would stop undo() itself
+        undo()
     result = json.loads(json.dumps(traced))
     result["timeout"] = False
     return result
+
+
+def _protected_modules():
+    """The modules _isolate snapshots besides builtins: the app's own (engine, tracer, stage_*, this one), sys,
+    and the stdlib modules they hold as globals (json, re, copy, ...), which the grader uses after a run."""
+    own = [engine, tracer, stage_check, stage_emitter, sys.modules[__name__]]
+    mods = {id(m): m for m in own}
+    for m in own:
+        for v in list(vars(m).values()):
+            if isinstance(v, type(sys)) and v is not builtins:
+                mods.setdefault(id(v), v)
+    return list(mods.values())
+
+
+_PROTECTED = None   # filled on the first run, once this module's globals are all bound
+
+
+def _isolate():
+    """Snapshot what the user's code could change for later calls; returns undo(), which puts it all back.
+
+    User code runs in this process (tracer.run_one), the app's modules a `sys.modules[...]` away. It can't
+    import them (tracer's guarded __import__), but it could still reach them, or the real builtins, through sys.
+    This is a self-study tool, not a security sandbox: the aim is that one run can't leak into the next or into
+    the grader by ordinary Python, not to stop a determined attacker (who could still upset the run in progress).
+
+    Put back: the __dict__ of builtins and of every _protected_modules() module (names rebound, added or
+    deleted; shallow, objects aren't copied; an added submodule that sys.modules holds stays, as an import
+    leaves it), the contents of sys.path / meta_path / path_hooks, the app's sys.modules entries, the trace and
+    profile hooks and the int-to-str digit limit. The recursion limit is _run_trace's own job.
+
+    Where the snapshot is taken matters. It is taken inside _run_trace, around tracer.run_one only: after this
+    module rebound engine.run_trace at import, and after a route's own swaps for the run (the scratch route's
+    tracer.MAX_STEPS, tracer._depth and setprofile; handle()'s _FORCE_TIMEOUT). undo() returns those to the
+    route's values, and the route's own finally then puts the originals back, as before.
+
+    undo() uses only names bound here, not module globals or builtins the user's code could have replaced,
+    and it restores the real builtins first."""
+    global _PROTECTED
+    if _PROTECTED is None:
+        _PROTECTED = _protected_modules()
+    real = vars(builtins)
+    real_saved = dict(real)
+    dicts = [(vars(m), dict(vars(m)), m.__name__ + ".") for m in _PROTECTED]
+    sys_mods = sys.modules
+    app_mods = {n: sys_mods.get(n) for n in tracer.APP_MODULES}
+    lists = [(lst, lst[:]) for lst in (sys.path, sys.meta_path, sys.path_hooks)]
+    hooks = (sys.settrace, sys.gettrace(), sys.setprofile, sys.getprofile(),
+             sys.set_int_max_str_digits, sys.get_int_max_str_digits())
+    type_of, module_type = type, type(sys)
+
+    def undo():
+        # names: drop added ones (the key-set compare is the cheap usual case), then rebind all saved ones
+        if real.keys() != real_saved.keys():
+            for k in real.keys() - real_saved.keys():
+                del real[k]
+        real.update(real_saved)
+        for d, saved, prefix in dicts:
+            if d.keys() != saved.keys():
+                for k in d.keys() - saved.keys():
+                    v = d[k]
+                    if not (type_of(v) is module_type and sys_mods.get(prefix + k) is v):
+                        del d[k]
+            d.update(saved)
+        for lst, saved in lists:
+            lst[:] = saved
+        for n, m in app_mods.items():
+            if m is None:
+                sys_mods.pop(n, None)
+            else:
+                sys_mods[n] = m
+        hooks[0](hooks[1])
+        hooks[2](hooks[3])
+        hooks[4](hooks[5])
+
+    return undo
 
 
 def _stack_depth():
