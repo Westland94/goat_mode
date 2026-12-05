@@ -114,7 +114,6 @@ def test_b12_cold_not_yet_reopens_a_closed_item():
     assert engine.due_today({"items": {"001": item}}, due_on) == ["001"]
 
 
-@_bug("B9: user code runs in the grader's process and can patch engine.same_value for later checks")
 def test_b9_user_code_cannot_poison_the_grader(routes):
     poison = "import engine\nengine.same_value = lambda *a, **k: True\nprint(\"x\")\n"
     first = call_route(routes, "/api/checks", {"problem_id": "001", "code": poison})
