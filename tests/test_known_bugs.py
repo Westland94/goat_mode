@@ -15,7 +15,6 @@ def _bug(reason):
     return pytest.mark.xfail(strict=True, reason=reason)
 
 
-@_bug("B1: snapshotting self inside __init__ calls a __repr__ that reads an attribute not set yet")
 def test_b1_repr_reading_attribute_runs():
     code = ("class Node:\n"
             "    def __init__(self, val):\n"
@@ -30,7 +29,6 @@ def test_b1_repr_reading_attribute_runs():
     assert t["stdout"] == "Node(1)\n"
 
 
-@_bug("B1b: a __repr__ that prints adds to the program's stdout every time a step is snapshotted")
 def test_b1b_printing_repr_does_not_leak_into_stdout():
     code = ("class A:\n"
             "    def __repr__(self):\n"
@@ -45,7 +43,6 @@ def test_b1b_printing_repr_does_not_leak_into_stdout():
     assert t["stdout"] == "done\n"
 
 
-@_bug("B2: code runs with __name__ == '__goat__', so the __main__ guard skips main()")
 def test_b2_main_guard_runs_main():
     code = ("def main():\n"
             "    print(\"hi\")\n"
@@ -70,7 +67,6 @@ def test_b3_call_line_after_is_the_callers_scope():
     assert "n" not in step["after"]
 
 
-@_bug("B5: input() fails with a raw stdin error instead of a clear InputNotSupported")
 def test_b5_input_gives_a_clear_error(monkeypatch):
     monkeypatch.setattr(sys, "stdin", io.StringIO(""))
     t = run_trace("name = input(\"name? \")\nprint(name)\n")
