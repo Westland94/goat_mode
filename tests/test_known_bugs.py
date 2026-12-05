@@ -136,7 +136,6 @@ def test_routes_fixture_undid_the_poisoning():
     assert engine.run_checks("print(\"garbage\")\n", [{"input": {}, "expected": "1"}])["all_pass"] is False
 
 
-@_bug("B9: user code's sys.setrecursionlimit outlives its run and breaks the next one")
 def test_b9_user_recursion_limit_does_not_outlive_the_run():
     depth = ("def depth(n):\n"
              "    return 0 if n == 0 else 1 + depth(n - 1)\n"
@@ -154,7 +153,7 @@ def test_b9_user_recursion_limit_does_not_outlive_the_run():
 def _scratch_depth(routes, n):
     code = ("def depth(n):\n"
             "    return 0 if n == 0 else 1 + depth(n - 1)\n"
-            f"print(depth({n}))\n")   # one step per call: n deep is ~n steps, inside the 1,000-step cap
+            f"print(depth({n}))\n")   # a call step + a resume step per call: n deep is ~2n steps, inside the 1,000-step cap
     res = call_route(routes, "/api/scratch-trace", {"code": code})
     assert res["status"] == 200
     return res["json"]
@@ -167,7 +166,6 @@ def test_b6_scratch_recursion_300_deep_runs(routes):
     assert out["stdout"] == "300\n"
 
 
-@_bug("B6: the scratch recursion limit (360) stops legitimate recursion ~350 deep; real Python allows ~1000")
 def test_b6_scratch_recursion_400_deep_runs(routes):
     out = _scratch_depth(routes, 400)
     assert out["error"] is None

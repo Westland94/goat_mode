@@ -325,6 +325,7 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-frame.returning .sp-fn, .sp-frame.returning .sp-fline { color: var(--match); }
 .sp-card-loud strong { display: block; margin-bottom: 4px; }
 .sp-card-loud p { margin: 0; }
+.sp-card-loud .btn { margin-top: 8px; }
 .sp-frames { max-height: 320px; overflow-y: auto; }   /* S13: a 50-frame stack scrolls inside the strip instead of stretching the page */
 /* Scratch Pad (S14): the over-cap notice (a structure built bigger than the paste caps). Existing tokens only. */
 .sp-overcap { color: var(--ink); border-left: 4px solid var(--vesper); padding: 6px 10px; background: var(--vesper-bg); border-radius: var(--r-sm); }
