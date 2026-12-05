@@ -16,6 +16,8 @@ completes (before = the call step's after). A line whose callee raises out of it
 
 A run that reaches MAX_STEPS stops itself and returns the partial trace with
 "stopped": "step_limit" and a StepLimit error, so a never-ending loop still has steps to show.
+With TIME_LIMIT set (seconds; the Scratch Pad route only), a run still going after that long stops the same way at
+its next step, with "stopped": "time_limit" and a TimeLimit error.
 The caller's 2-second kill is only the backstop for code that stalls without stepping.
 """
 import ast
@@ -25,6 +27,7 @@ import json
 import os
 import re
 import sys
+import time
 
 FILENAME = "<goat>"
 MAX_STEPS = 2000  # a run that reaches this many steps stops itself and returns what it has
@@ -32,11 +35,16 @@ MAX_STEPS = 2000  # a run that reaches this many steps stops itself and returns 
 # payload. A cut repr no longer ends in ] / } / its quote, so the Scratch Pad's list/dict/string parsers
 # (topItems, dictEntries, strChars) just see "not a list" for that step.
 MAX_REPR = 2000
+TIME_LIMIT = None  # seconds of wall clock a run may take before it stops itself at its next step; None = no limit
 
 
 class StepLimit(BaseException):
     """Raised from the trace function at MAX_STEPS. BaseException, so user code's
     `except Exception` can't swallow it."""
+
+
+class TimeLimit(StepLimit):
+    """Raised from the trace function once TIME_LIMIT has passed; stops the run like StepLimit."""
 
 
 class InputNotSupported(Exception):
@@ -273,12 +281,17 @@ def run_one(req):
     # the finished call step waiting for the line to complete ("call"), plus any error the line raised itself.
     pending = {}
     state = {"recording": True}
+    deadline = time.monotonic() + TIME_LIMIT if TIME_LIMIT else None
 
     def room():
-        """Stop the run at MAX_STEPS. Called before a step is built, so _depth runs once per kept step."""
+        """Stop the run at MAX_STEPS (or past the deadline). Called before a step is built, so _depth runs once
+        per kept step."""
         if len(steps) >= MAX_STEPS:
             state["recording"] = False
             raise StepLimit()
+        if deadline is not None and time.monotonic() > deadline:
+            state["recording"] = False
+            raise TimeLimit()
 
     def close(frame, step):
         step["after"], step["scope"] = _scoped(frame)
@@ -364,6 +377,10 @@ def run_one(req):
     sys.settrace(global_trace)
     try:
         exec(compiled, env)
+    except TimeLimit:
+        error = {"type": "TimeLimit",
+                 "message": f"Stopped after {TIME_LIMIT:g} seconds at step {len(steps)}.",
+                 "line": steps[-1]["line"] if steps else None}
     except StepLimit:
         error = {"type": "StepLimit",
                  "message": f"Stopped after {MAX_STEPS} steps — the loop never ended.",
@@ -397,8 +414,8 @@ def run_one(req):
         for s in steps[:-1]:
             s["error"] = None
 
-    if error and error["type"] == "StepLimit" and steps:
-        steps[-1]["error"] = {"type": "StepLimit", "message": error["message"]}
+    if error and error["type"] in ("StepLimit", "TimeLimit") and steps:
+        steps[-1]["error"] = {"type": error["type"], "message": error["message"]}
 
     label_iterations(steps, top_loops(tree))
     for s in steps:
@@ -406,7 +423,7 @@ def run_one(req):
         s.pop("_call", None)
     return {"steps": steps, "stdout": captured.getvalue(), "error": error,
             "truncated": not state["recording"],
-            "stopped": "step_limit" if error and error["type"] == "StepLimit" else None}
+            "stopped": {"StepLimit": "step_limit", "TimeLimit": "time_limit"}.get(error["type"]) if error else None}
 
 
 def main():

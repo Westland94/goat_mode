@@ -48,3 +48,6 @@ jobs:
       - run: node layout.smoke.js
         env:
           PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
+      - run: node mechanics.smoke.js
+        env:
+          PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
