@@ -986,7 +986,7 @@ function fixPatternCard(p) {
   const walkBox = h("div", { id: "fx-walk-rows" }, h("p", { class: "muted" }, "Loading the real values…"));
   api("/api/trace", { code: p.fix.recommended, data: { [p.data.name]: p.data.value } }).then((trace) => {
     if (!walkBox.isConnected) return; // he already left the Fix beat
-    const firstIterStep = (line) => trace.steps.find((s) => s.line === line && (s.iteration === 1 || s.iteration === 0));
+    const firstIterStep = (line) => trace.steps.find((s) => s.line === line && !s.calls && (s.iteration === 1 || s.iteration === 0)); // a call line's completed step is its resume step
     fill(walkBox, ...fx.walk.map((w) => {
       const s = firstIterStep(w.line);
       let vals;

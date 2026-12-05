@@ -446,7 +446,7 @@ def complexity_race(problem_id, runner=None):
     for n in sizes:
         for which, code in (("draft", p["draft_code"]), ("fix", p["fix"]["recommended"])):
             t = runner(code, build(n))
-            out[f"{which}_steps"].append(len(t["steps"]))
+            out[f"{which}_steps"].append(sum(1 for s in t["steps"] if not s.get("resume")))  # line executions
             out[f"{which}_out"].append(t.get("stdout", "").strip())
             if t.get("error"):
                 out.setdefault("errors", []).append({"size": n, "run": which, "type": t["error"]["type"]})
@@ -458,18 +458,26 @@ def complexity_race(problem_id, runner=None):
 def find_step(trace, at):
     """The step a checkpoint's `at` addresses. Default: the first step matching {line, iteration}.
     With the optional `occurrence` (Task 132, 0-based): the Nth execution of that line, whatever its
-    iteration label — so a 3rd+ recursive call (all labelled iteration 1) is addressable."""
+    iteration label — so a 3rd+ recursive call (all labelled iteration 1) is addressable.
+    A line that calls traced code is two steps (the call, then its "resume" step once the line completes):
+    they count as one execution, and the resume step is returned, since checkpoints read the line's `after`."""
+    steps = trace["steps"]
+
+    def completed(i):
+        j = steps[i].get("resumed_at")
+        return (j, steps[j]) if isinstance(j, int) and 0 <= j < len(steps) else (i, steps[i])
+
     if "occurrence" in at:
         n = 0
-        for i, s in enumerate(trace["steps"]):
-            if s["line"] == at["line"]:
+        for i, s in enumerate(steps):
+            if s["line"] == at["line"] and not s.get("resume"):
                 if n == at["occurrence"]:
-                    return i, s
+                    return completed(i)
                 n += 1
         return None, None
-    for i, s in enumerate(trace["steps"]):
-        if s["line"] == at["line"] and s["iteration"] == at["iteration"]:
-            return i, s
+    for i, s in enumerate(steps):
+        if s["line"] == at["line"] and s["iteration"] == at["iteration"] and not s.get("resume"):
+            return completed(i)
     return None, None
 
 

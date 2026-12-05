@@ -229,7 +229,9 @@
       }
       // ---- Scratch S7: playback over the stored stream (never re-runs). One index, window.scratchRun.current,
       // drives everything: the listing's highlighted line, the variables panel, the scrubber and the step label.
-      // The display at step k is the state AFTER line k ran (S2's rule), with line k highlighted.
+      // The display at step k is the state AFTER line k ran (S2's rule), with line k highlighted. A line that calls
+      // a function is two steps: the call step (`calls`: the state as the call starts), the function's own steps,
+      // then the resume step (`resume`) once the line completes — every step's state is its own frame's.
       const PACE_MS = 450;
       let timer = null, runToken = 0;
       const listing = $('scratch-listing');
@@ -498,12 +500,20 @@
         const usable = loops.filter((a) => !loops.some((b) => nested(a, b) || nested(b, a)));
         if (!usable.length) return null;
         const depth = (k) => (run.stacks && run.stacks[k] ? run.stacks[k].depth : 1);
+        // the step after k in k's own frame or a shallower one: a header that calls a function (`for x in walk(nums)`)
+        // is judged by the line after the call completes, not by the callee's lines or its own resume step
+        const nextSame = (k) => {
+          const st = run.steps[k];
+          for (let j = st.calls && st.resumed_at != null ? st.resumed_at + 1 : k + 1; j < run.steps.length; j++) if (depth(j) <= depth(k)) return run.steps[j];
+          return undefined;
+        };
         const state = new Map(usable.map((L) => [L, { count: 0, active: false, depth: null, visited: [] }]));
         const frames = run.steps.map((st, k) => {
           const out = [];
           for (const L of usable) {
-            const z = state.get(L), nxt = run.steps[k + 1];
-            if (st.line === L.line && (z.depth === null || depth(k) <= z.depth)) {
+            const z = state.get(L), nxt = nextSame(k);
+            if (st.resume && st.line === L.line) { /* the header's call completing: same iteration as its call step */ }
+            else if (st.line === L.line && (z.depth === null || depth(k) <= z.depth)) {
               const entering = nxt && nxt.line >= L.body[0] && nxt.line <= L.body[1];
               if (entering) { if (!z.active) { z.count = 0; z.visited = []; } z.count += 1; z.active = true; z.depth = depth(k); }
               else { z.active = false; }
@@ -955,16 +965,39 @@
         // a .vars table, one row per variable in scope after this step, and "changed" = before !== after for this
         // step (a variable new at this step counts as changed). The C2 var-flash (style.css MOTION block,
         // `.vars tr.changed td:last-child`) replays because the rows are rebuilt every step.
+        // Inside a function (st.scope.fn isn't "<module>") the rows split in two groups: the function's own locals,
+        // then the globals — a global hidden by a local of the same name (st.scope.shadowed) shows there with its
+        // real value. Module-level steps keep the single table.
         const vars = st.after || st.before || {}, before = st.before || {}, names = Object.keys(vars);
-        const table = el('table'); table.id = 'scratch-varlist';
-        for (const n of names) {
-          const changed = before[n] !== vars[n];
+        const scope = st.scope && st.scope.fn !== '<module>' ? st.scope : null;
+        const row = (n, val, changed) => {
           const tr = el('tr', changed ? 'sp-var changed' : 'sp-var'); tr.dataset.name = n;
-          const v = el('td', 'sp-var-val', noAddress(vars[n])); v.dataset.var = n;
-          tr.append(el('td', 'sp-var-name', n), v); table.append(tr);
+          const v = el('td', 'sp-var-val', noAddress(val)); v.dataset.var = n;
+          tr.append(el('td', 'sp-var-name', n), v); return tr;
+        };
+        const list = el('div', 'vars sp-vars');
+        if (!scope) {
+          const table = el('table'); table.id = 'scratch-varlist';
+          for (const n of names) table.append(row(n, vars[n], before[n] !== vars[n]));
+          list.append(table);
+        } else {
+          const locals = new Set(scope.locals || []);
+          const mine = names.filter((n) => locals.has(n)).map((n) => [n, vars[n], before[n] !== vars[n]]);
+          const globals = [...names.filter((n) => !locals.has(n)).map((n) => [n, vars[n], before[n] !== vars[n]]),
+            ...Object.entries(scope.shadowed || {}).map(([n, val]) => [n, val, false])];
+          for (const [title, kind, rows] of [[`in ${scope.fn}()`, 'local', mine], ['global', 'global', globals]]) {
+            if (!rows.length) continue;
+            const p = el('p', 'muted', title); p.dataset.group = kind;
+            const table = el('table'); table.dataset.group = kind;
+            if (!list.children.length) table.id = 'scratch-varlist';
+            for (const r of rows) table.append(row(...r));
+            list.append(p, table);
+          }
         }
-        const list = el('div', 'vars sp-vars'); list.append(table);
-        const head = `Step ${k + 1} of ${run.steps.length} · line ${st.line}` + (isErr ? (run.recursion ? ' · the calls piled up too deep here' : ` · ${run.errorStep.kind} here`) : '') + (k === run.steps.length - 1 && run.stopped === 'step_limit' ? ' · stopped at the step limit' : '');
+        // a line that calls a function is two steps: "line N calls fn" as the call starts, "line N finishes" once it completes
+        const callee = st.calls && run.steps[k + 1] && run.steps[k + 1].scope ? run.steps[k + 1].scope.fn : null;
+        const what = st.resume ? `line ${st.line} finishes` : st.calls ? `line ${st.line} calls ${callee && !callee.startsWith('<') ? callee : 'a function'}` : `line ${st.line}`;
+        const head = `Step ${k + 1} of ${run.steps.length} · ${what}` + (isErr ? (run.recursion ? ' · the calls piled up too deep here' : ` · ${run.errorStep.kind} here`) : '') + (k === run.steps.length - 1 && run.stopped === 'step_limit' ? ' · stopped at the step limit' : '');
         body.replaceChildren(el('p', 'muted', head), names.length ? list : el('p', 'muted', 'No variables yet.'));
         const motionFirst = motionSnapshot();   // anim-1: measure before the new frame
         drawList(k);

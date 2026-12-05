@@ -54,7 +54,6 @@ def test_b2_main_guard_runs_main():
     assert t["stdout"] == "hi\n"
 
 
-@_bug("B3: a call line's 'after' is snapshotted inside the callee (has n, not the assigned x)")
 def test_b3_call_line_after_is_the_callers_scope():
     code = ("def f(n):\n"
             "    return n*2\n"
@@ -62,9 +61,10 @@ def test_b3_call_line_after_is_the_callers_scope():
             "y = x + 1\n")
     t = run_trace(code)
     assert t["error"] is None
-    step = next(s for s in t["steps"] if s["line"] == 3)
+    _, step = engine.find_step(t, {"line": 3, "iteration": 0})   # the step where line 3 ran
     assert step["after"].get("x") == "6"
     assert "n" not in step["after"]
+    assert all("n" not in s["after"] for s in t["steps"] if s["line"] == 3)
 
 
 def test_b5_input_gives_a_clear_error(monkeypatch):

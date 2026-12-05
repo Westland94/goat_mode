@@ -6,7 +6,13 @@ Writes JSON to stdout: {"steps": [...], "stdout": str, "error": {...} | null}
 Each step is one executed line of the problem's own code:
   {"line": n, "iteration": int | "after" | 0,
    "before": {var: repr}, "after": {var: repr},
-   "stdout": printed-so-far, "error": {"type", "message"} | null}
+   "stdout": printed-so-far, "error": {"type", "message"} | null,
+   "scope": {"fn": function name | "<module>", "locals": [names from the local frame],
+             "shadowed": {name: global repr}  (only when a local hides a global)}}
+Snapshots come only from the step's own frame. A line that calls the problem's own code is two steps:
+the call step ("calls": true, "resumed_at": index of the second step) ends as the call starts, with the
+caller's state; the callee's lines follow; then a "resume": true step for the same line ends when that line
+completes (before = the call step's after). A line whose callee raises out of it gets no resume step.
 
 A run that reaches MAX_STEPS stops itself and returns the partial trace with
 "stopped": "step_limit" and a StepLimit error, so a never-ending loop still has steps to show.
@@ -102,17 +108,31 @@ def _message(exc):
         sys.stdout = saved
 
 
-def snapshot(frame):
+def _scoped(frame):
+    """(merged vars, scope) for a frame. Locals win over globals of the same name in the merged dict;
+    scope = {"fn": function name or "<module>", "locals": [names from the local frame]}, plus
+    "shadowed": {name: global repr} only when a local hides a global."""
     out = {}
     for name, value in list(frame.f_globals.items()):
         if not isinstance(name, str) or name.startswith("__") or callable(value) or type(value).__name__ == "module":
             continue
         out[name] = show(value)
+    scope = {"fn": frame.f_code.co_name, "locals": []}
     if frame.f_locals is not frame.f_globals:
+        shadowed = {}
         for name, value in list(frame.f_locals.items()):
             if isinstance(name, str) and not name.startswith("__"):
+                if name in out:
+                    shadowed[name] = out[name]
                 out[name] = show(value)
-    return out
+                scope["locals"].append(name)
+        if shadowed:
+            scope["shadowed"] = shadowed
+    return out, scope
+
+
+def snapshot(frame):
+    return _scoped(frame)[0]
 
 
 def _depth(frame):
@@ -147,6 +167,17 @@ def top_loops(tree):
     return [(n.lineno, n.body[0].lineno, n.end_lineno) for n in sorted(siblings, key=lambda n: n.lineno)]
 
 
+def _next_line(steps, i, depth):
+    """The line of the next step after steps[i] in the same frame or a shallower one: deeper steps (a
+    function the line calls) and steps[i]'s own resume step are skipped. None at the end."""
+    for s in steps[i + 1:]:
+        d = s.get("_depth", 0)
+        if d > depth or (d == depth and s.get("resume") and s.get("_call") is steps[i]):
+            continue
+        return s["line"]
+    return None
+
+
 def label_iterations(steps, loops):
     """Label each step with the loop iteration it runs in: 0 before any loop, 1..N, "after".
 
@@ -154,7 +185,9 @@ def label_iterations(steps, loops):
     program is numbered 1, 2, … too. Steps at the loops' own call depth (or shallower) are
     labelled by which loop's header/body their line sits in. Steps in deeper frames — e.g. a
     function called from inside a loop body — inherit the current label, so add()'s lines
-    during iteration 2 say 2, not "after".
+    during iteration 2 say 2, not "after". Whether a header step enters the body is read from the next
+    step at its own depth or shallower, so `while check(i):` is judged by the line after check() returns.
+    A resume step takes its call step's label.
     """
     if not loops:
         for s in steps:
@@ -167,10 +200,15 @@ def label_iterations(steps, loops):
     for i, s in enumerate(steps):
         line = s["line"]
         depth = s.get("_depth", 0)
-        nxt = steps[i + 1]["line"] if i + 1 < len(steps) else None
         if loop_depth is not None and depth > loop_depth:
             s["iteration"] = current
             continue
+        if s.get("resume") and s.get("_call") is not None:
+            s["iteration"] = s["_call"]["iteration"]  # the second half of its call step's line
+            if loop_depth is not None and depth == loop_depth:
+                current = s["iteration"]
+            continue
+        nxt = _next_line(steps, i, depth)
         header_of = next((k for k, (h, _, _) in enumerate(loops) if line == h), None)
         body_of = next((k for k, (h, b0, b1) in enumerate(loops) if b0 <= line <= b1), None)
         if header_of is not None:
@@ -208,39 +246,93 @@ def run_one(req):
             "type": "SyntaxError", "message": e.msg, "line": e.lineno}}
 
     steps = []
-    pending = {"step": None}
+    # Per frame: the step of the line it is running ("step"), or, once that line called into traced code,
+    # the finished call step waiting for the line to complete ("call"), plus any error the line raised itself.
+    pending = {}
     state = {"recording": True}
 
+    def room():
+        """Stop the run at MAX_STEPS. Called before a step is built, so _depth runs once per kept step."""
+        if len(steps) >= MAX_STEPS:
+            state["recording"] = False
+            raise StepLimit()
+
+    def close(frame, step):
+        step["after"], step["scope"] = _scoped(frame)
+        step["stdout"] = captured.getvalue()
+
     def finish(frame):
-        step = pending["step"]
-        if step is not None:
-            step["after"] = snapshot(frame)
-            step["stdout"] = captured.getvalue()
-            pending["step"] = None
+        """The line `frame` was running has completed: close its step, or add the call step's resume step."""
+        p = pending.pop(frame, None)
+        if p is None:
+            return
+        if "step" in p:
+            close(frame, p["step"])
+            return
+        call = p["call"]
+        room()
+        step = {"line": call["line"], "resume": True, "before": dict(call["after"]),
+                "error": p.get("error"), "_depth": _depth(frame), "_call": call}
+        close(frame, step)
+        steps.append(step)
+        call["resumed_at"] = len(steps) - 1
+
+    def called_from(frame):
+        """The nearest traced frame below a new call, or None."""
+        f = frame.f_back
+        while f is not None and f.f_code.co_filename != FILENAME:
+            f = f.f_back
+        return f
 
     def local_trace(frame, event, arg):
         if not state["recording"]:
             return None
         if event == "line":
             finish(frame)
-            if len(steps) >= MAX_STEPS:
-                state["recording"] = False
-                raise StepLimit()
-            step = {"line": frame.f_lineno, "before": snapshot(frame), "error": None, "_depth": _depth(frame)}
+            room()
+            before, scope = _scoped(frame)
+            step = {"line": frame.f_lineno, "before": before, "scope": scope, "error": None, "_depth": _depth(frame)}
             steps.append(step)
-            pending["step"] = step
+            pending[frame] = {"step": step}
         elif event == "exception":
-            exc_type, exc_value, _ = arg
-            if pending["step"] is not None:
-                pending["step"]["error"] = {"type": exc_type.__name__, "message": _message(exc_value)}
+            exc_type, exc_value, tb = arg
+            err = {"type": exc_type.__name__, "message": _message(exc_value)}
+            p = pending.get(frame)
+            if p is None:
+                pass
+            elif "step" in p:
+                p["step"]["error"] = err
+            else:
+                # the line's call returned (or raised); did this line raise, or did traced code it called?
+                deeper, t = False, tb.tb_next if tb is not None else None
+                while t is not None:
+                    if t.tb_frame.f_code.co_filename == FILENAME:
+                        deeper = True
+                    t = t.tb_next
+                p["error"] = err
+                p["from_callee"] = deeper
         elif event == "return":
-            finish(frame)
+            p = pending.get(frame)
+            if p is not None and "call" in p and p.get("from_callee"):
+                # unwinding with an error from the callee: the line never completed, the error stays where it was raised
+                pending.pop(frame)
+            else:
+                finish(frame)
         return local_trace
 
     def global_trace(frame, event, arg):
-        if frame.f_code.co_filename == FILENAME:
-            return local_trace
-        return None
+        if frame.f_code.co_filename != FILENAME:
+            return None
+        if state["recording"]:
+            caller = called_from(frame)
+            p = pending.get(caller) if caller is not None else None
+            if p is not None and "step" in p:
+                # the caller's line calls into traced code: its step ends here, with the caller's own state
+                step = p["step"]
+                close(caller, step)
+                step["calls"] = True
+                pending[caller] = {"call": step}
+        return local_trace
 
     env = {"__name__": "__main__", "__builtins__": _user_builtins()}
     env.update(req.get("data") or {})
@@ -265,13 +357,15 @@ def run_one(req):
         sys.settrace(None)
         sys.stdout = real_stdout
 
-    # an exception can leave the last step unfinished
-    if pending["step"] is not None:
-        last = pending["step"]
-        last["after"] = dict(last["before"])
-        last["stdout"] = captured.getvalue()
-        if error and not last["error"]:
-            last["error"] = {"type": error["type"], "message": error["message"]}
+    # an exception (or the step limit) can leave steps unfinished; a line still waiting on its call never completed
+    for p in pending.values():
+        if "step" in p:
+            step = p["step"]
+            step["after"] = dict(step["before"])
+            step["stdout"] = captured.getvalue()
+            if error and step is (steps[-1] if steps else None) and not step["error"]:
+                step["error"] = {"type": error["type"], "message": error["message"]}
+    pending.clear()
     # only the step that actually raised keeps the error (handled exceptions clear)
     if error is None:
         for s in steps:
@@ -286,6 +380,7 @@ def run_one(req):
     label_iterations(steps, top_loops(tree))
     for s in steps:
         s.pop("_depth", None)
+        s.pop("_call", None)
     return {"steps": steps, "stdout": captured.getvalue(), "error": error,
             "truncated": not state["recording"],
             "stopped": "step_limit" if error and error["type"] == "StepLimit" else None}
