@@ -77,7 +77,6 @@ def test_b5_input_gives_a_clear_error(monkeypatch):
     assert "[Errno 29] I/O error" not in err["message"]
 
 
-@_bug("B8: same_value squashes all whitespace, so differently spaced output counts as equal")
 def test_b8_same_value_respects_inner_whitespace():
     assert engine.same_value("1 2 3", "1\n2\n3") is False
     assert engine.same_value("Hi,ana!", "Hi, ana!") is False
@@ -85,7 +84,6 @@ def test_b8_same_value_respects_inner_whitespace():
     assert engine.same_value("1\r\n2", "1\n2") is True       # so are Windows line endings
 
 
-@_bug("B10: an end prediction that merely mentions the error's name is marked correct")
 def test_b10_end_error_prediction_needs_to_predict_the_error():
     t = run_trace("d = {}\nprint(d['a'])\n")
     assert t["error"]["type"] == "KeyError"
@@ -95,7 +93,6 @@ def test_b10_end_error_prediction_needs_to_predict_the_error():
     assert engine.evaluate_checkpoint(cp, t, "it raises a KeyError")["correct"] is True
 
 
-@_bug("B11: the 'something else' outcome label always says 'counts is …' whatever the variable")
 def test_b11_something_else_label_names_the_real_variable():
     t = run_trace("total = 5\n")
     cp = {"id": "O", "at": {"line": 1, "iteration": 0}, "kind": "outcome",
@@ -106,7 +103,6 @@ def test_b11_something_else_label_names_the_real_variable():
     assert "counts" not in res["real"]
 
 
-@_bug("B12: a closed item that gets cold_not_yet stays closed, so it never comes due again")
 def test_b12_cold_not_yet_reopens_a_closed_item():
     closed = {"ladder": 2, "next_recheck": None, "closed": True, "closed_on": "2026-01-01", "last_verdict": "cold_pass"}
     today = dt.date(2026, 1, 5)

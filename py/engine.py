@@ -364,8 +364,17 @@ def _literal(text):
         return False, None
 
 
-def _squash(text):
-    return "".join(text.replace('"', "'").split())
+def _collapse(line):
+    """One line as text: quote style ignored, runs of whitespace count as one space (but never as none)."""
+    return " ".join(line.replace('"', "'").split())
+
+
+def _lines(text):
+    """Output as lines: \r\n is \n, trailing whitespace on each line and trailing blank lines don't count."""
+    lines = [ln.rstrip() for ln in str(text).replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
 
 
 def strict_equal(a, b):
@@ -387,20 +396,35 @@ def same_value(answer, actual_repr, printed=False):
     """Equality between what Andrew typed and the real value (a repr, or printed text if printed=True).
 
     Numbers are type-aware (3 vs 3.0, True vs 1 differ). Lenient only about notation:
-    typing ana for 'ana', and — for printed output, where quotes can't show — 'GOA' for GOA.
+    typing ana for 'ana', " for ', and — for printed output, where quotes can't show — 'GOA' for GOA.
+    Output of several lines is compared line by line: same number of lines, each pair equal by the
+    one-value rules. Line endings, trailing spaces and trailing blank lines don't count; spaces inside
+    a line do (a run of them counts as one space, never as none).
     """
     if answer is None:
         return False
     answer, actual_repr = str(answer).strip(), str(actual_repr).strip()
     ok_a, a = _literal(answer)
-    ok_b, b = _literal(actual_repr)
-    if printed and ok_a and isinstance(a, str) and a == actual_repr:
+    if printed and ok_a and isinstance(a, str) and _lines(a) == _lines(actual_repr):
         return True  # print shows GOA for the string 'GOA'; the quotes are notation, not a divergence
+    got, want = _lines(answer), _lines(actual_repr)
+    if len(got) != len(want):
+        return False
+    if len(got) <= 1:
+        return _same_line(answer, actual_repr)
+    return all(_same_line(g, w) for g, w in zip(got, want))
+
+
+def _same_line(answer, actual_repr):
+    """One value (or one line of output): literals compare as values, else as text."""
+    answer, actual_repr = answer.strip(), actual_repr.strip()
+    ok_a, a = _literal(answer)
+    ok_b, b = _literal(actual_repr)
     if ok_a and ok_b:
         return strict_equal(a, b)
     if ok_b and isinstance(b, str):  # typed ana for 'ana'
         return answer.strip("'\"") == b
-    return _squash(answer) == _squash(actual_repr)
+    return _collapse(answer) == _collapse(actual_repr)
 
 
 _FOREVER_WORDS = ("forever", "never end", "never ends", "never stop", "never stops", "never finish",
@@ -412,6 +436,22 @@ def _predicts_forever(prediction):
     """For a run stopped at the step limit: did Andrew predict a loop that never ends?"""
     text = str(prediction).lower().replace("’", "'")
     return any(w in text for w in _FOREVER_WORDS)
+
+
+_NEGATION = re.compile(r"\b(no|not|never|without|nothing|doesn't|won't|isn't)\b")
+_CLAUSE_BREAK = re.compile(r"[,.;:!?\n]|\bbut\b")
+
+
+def _predicts_error(prediction, err_type):
+    """Did Andrew predict this error? He must name its type as a word (any case) in a clause where no
+    negation word (no, not, never, without, nothing, doesn't, won't, isn't; so also does not, will not)
+    comes before it: "raises a KeyError" yes, "no KeyError, prints 3" no. Clauses end at , . ; : ! ? or "but"."""
+    text = str(prediction).lower().replace("’", "'")
+    for m in re.finditer(r"\b" + re.escape(err_type.lower()) + r"\b", text):
+        clause = _CLAUSE_BREAK.split(text[:m.start()])[-1]
+        if not _NEGATION.search(clause):
+            return True
+    return False
 
 
 def _error_text(err):
@@ -618,7 +658,7 @@ def evaluate_checkpoint(cp, trace, prediction):
             res["real"] = (printed + "\n" if printed else "") + "stops with " + _error_text(err)
             res["line"] = err.get("line")
             res["correct"] = bool(prediction) and (
-                err["type"].lower() in str(prediction).lower()
+                _predicts_error(prediction, err["type"])
                 or (err["type"] == "StepLimit" and _predicts_forever(prediction)))
         else:
             res["real"] = printed if printed else "(nothing printed)"
@@ -669,7 +709,8 @@ def evaluate_checkpoint(cp, trace, prediction):
     if step.get("error"):
         label = f"{label}: {_error_text(step['error'])}"
     elif actual_idx is None:
-        label = f"something else — counts is {step['after'].get(cp['choices'][0]['match'].get('var', ''), '?')}"
+        var = cp["choices"][0]["match"].get("var")
+        label = f"something else — {var} is {step['after'].get(var, '?')}" if var else "something else happened"
     res["real"] = label
     res["actual_choice"] = actual_idx
     res["correct"] = chosen is not None and chosen == actual_idx
@@ -729,6 +770,12 @@ def verdict_for(record):
 def schedule(item, verdict, today):
     """Mutates and returns the per-problem schedule item."""
     item = dict(item or {"ladder": None, "next_recheck": None, "closed": False, "closed_on": None})
+    if item.get("closed"):
+        if verdict in ("clean", "cold_pass"):  # still his: stays closed
+            item["last_verdict"] = verdict
+            return item
+        item["closed"] = False  # anything short of a pass reopens it, from the first rung
+        item["closed_on"] = None
     if verdict in ("clean",):
         item["ladder"] = 1
     elif verdict in ("found", "helped", "cold_not_yet", "cold_helped"):
