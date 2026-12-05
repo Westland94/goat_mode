@@ -221,6 +221,8 @@
       // first Run (as stage.html does), so Python only boots when asked. The Mac app build has no shim/worker
       // (that import 404s): Run says so instead of using the server's 2,000-step lesson tracer.
       const STEP_CAP = 1000;
+      const MAX_CAP = 10000;   // "Run with 10,000 steps" (routes.py clamps max_steps to 1..10,000)
+      const runAgain = (opts) => run(opts);   // drawStack's `run` is the stored run, not this function
       window.scratchRun = null;
       const status = (t) => { $('scratch-status').textContent = t; };
       async function shim() {
@@ -855,16 +857,28 @@
       function drawStack(k) {
         const wrap = $('scratch-stackwrap'); wrap.replaceChildren();
         const run = window.scratchRun; if (!run) return;
-        if (run.stopped === 'step_limit') {   // S14: the step-cap freeze — the loop card (distinct from the recursion card)
-          const card = el('div', 'sp-fixit sp-card-loud'); card.id = 'scratch-loop-card'; card.setAttribute('role', 'alert');
-          card.append(el('strong', '', `Still running at step ${STEP_CAP.toLocaleString()} — this looks like a loop.`),
-            el('p', '', `The run was stopped so the page can't freeze. Everything above shows where things stood at step ${run.steps.length.toLocaleString()} — scrub back to watch it go round.`));
+        if (run.stopped === 'step_limit') {   // S14: the step-cap freeze. It states the fact: a long run stops here too.
+          const card = el('div', 'sp-fixit sp-card-loud'); card.setAttribute('role', 'alert');
+          if (run.capCalls) {   // the stack was deep and still growing at the cap: say so, recursion-flavoured
+            card.id = 'scratch-cap-recursion-card';
+            card.append(el('strong', '', `Stopped at the ${run.cap.toLocaleString()}-step limit with ${run.capCalls.toLocaleString()} calls stacked up.`),
+              el('p', '', 'If it never stops on its own, check the base case — scrub back to watch the calls pile up.'));
+          } else {
+            card.id = 'scratch-loop-card';
+            card.append(el('strong', '', `Stopped at the ${run.cap.toLocaleString()}-step limit — this could be a loop that never ends, or just a long run.`),
+              el('p', '', 'Scrub back to watch it.'));
+          }
+          if (run.cap < MAX_CAP) {
+            const more = el('button', 'btn ghost', `Run with ${MAX_CAP.toLocaleString()} steps`); more.type = 'button'; more.id = 'scratch-more-steps';
+            more.addEventListener('click', () => runAgain({ code: run.code, cap: MAX_CAP }));
+            card.append(more);
+          }
           wrap.append(card);
         }
         if (run.recursion) {
           const card = el('div', 'sp-fixit sp-card-loud'); card.id = 'scratch-recursion-card'; card.setAttribute('role', 'alert');
-          card.append(el('strong', '', 'The calls kept piling up — recursion depth exceeded.'),
-            el('p', '', `Python stopped the run with ${run.recursion.depth.toLocaleString()} calls stacked up, all waiting on the next one. That usually means the base case is missing or never reached.`));
+          card.append(el('strong', '', `Python stopped the run: ${(run.recursion.depth - 1).toLocaleString()} calls deep, past its recursion limit.`),
+            el('p', '', 'Usually the base case is missing or never reached.'));
           wrap.append(card);
         }
         if (!run.stacks || !run.stackUsed) return;   // no function was ever called: no strip
@@ -1049,8 +1063,9 @@
         }
         return null;
       }
-      async function run() {
-        const code = $('scratch-code').value;
+      // opts (the step-cap card's "Run with 10,000 steps"): {code, cap}; Run itself uses the editor and the 1,000 cap
+      async function run(opts = {}) {
+        const code = opts.code ?? $('scratch-code').value, cap = opts.cap || STEP_CAP;
         if (!code.trim()) { status('Write some code first — or paste an input above to start from its definition.'); return; }
         clearRunView();
         const token = ++runToken;
@@ -1065,7 +1080,7 @@
           // trace then promotes a different name, the same code is traced once more with that name.
           const ty = current(), pasted = lastShown && lastShown.type === ty && (ty === 'list' || ty === 'string' || ty === 'graph') ? lastShown.name : null;
           const guess = pasted || (ty === 'graph' ? 'graph' : staticGuess(code));
-          const ask = async (name) => { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(name ? { code, structure: name } : { code }) }); return [rr, await rr.json()]; };
+          const ask = async (name) => { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; };
           let [r, res] = await ask(guess), structure = guess;
           if (r.ok && !pasted && ty !== 'graph') {
             const promoted = promote(res, code);
@@ -1076,7 +1091,7 @@
           if (!r.ok) { status(`The run couldn't start: ${res.error || r.status}`); return; }
           const err = res.error || null;
           const errStep = err && err.type !== 'StepLimit' && res.steps.length ? res.steps.length - 1 : null;
-          window.scratchRun = { code, steps: res.steps, stdout: res.stdout, error: err, stopped: res.stopped || null, timeout: !!res.timeout, cap: STEP_CAP, current: 0,
+          window.scratchRun = { code, steps: res.steps, stdout: res.stdout, error: err, stopped: res.stopped || null, timeout: !!res.timeout, cap, current: 0,
             errorStep: errStep == null ? null : { index: errStep, line: err.line ?? res.steps[errStep].line, kind: err.type, message: err.message, variables: res.steps[errStep].after || res.steps[errStep].before || {} } };
           const n = res.steps.length;
           window.scratchRun.stacks = res.stacks || null; window.scratchRun.returns = res.returns || {};   // S13
@@ -1085,6 +1100,9 @@
             const deepest = res.stacks.reduce((m, x, i) => (x.depth > res.stacks[m].depth ? i : m), 0);
             window.scratchRun.recursion = { depth: res.stacks[deepest].depth, step: deepest };
           }
+          // At the step cap, a deep stack that is still growing (deeper than at the run's midpoint) reads as recursion
+          const capStack = res.stopped === 'step_limit' && res.stacks && n ? res.stacks[n - 1] : null;
+          if (capStack && capStack.depth >= 50 && capStack.depth > res.stacks[Math.floor((n - 1) / 2)].depth) window.scratchRun.capCalls = capStack.depth - 1;   // calls: the main program's frame is not one
           // S9: the list device runs for the List type, on the pasted list's name (S4 contract: nums)
           window.scratchRun.dict = buildDictFrames(window.scratchRun);   // S11: null when no dict is built
           if (structure && current() === 'graph') {   // S12: the graph device (the dict device skips the graph itself)
@@ -1096,9 +1114,11 @@
             window.scratchRun.pointers = buildPointers(window.scratchRun, structure, res.index_users || []);   // S10
             window.scratchRun.cursor = buildCursor(window.scratchRun, structure);   // anim-ic
           }
-          if (res.stopped === 'step_limit') status(`Still running at step ${n.toLocaleString()} — this looks like a loop. Frozen there; scrub back to watch it.`);
+          if (res.stopped === 'step_limit') status(window.scratchRun.capCalls
+            ? `Stopped at the ${cap.toLocaleString()}-step limit with ${window.scratchRun.capCalls.toLocaleString()} calls stacked up. Frozen there; scrub back to watch the calls pile up.`
+            : `Stopped at the ${cap.toLocaleString()}-step limit — this could be a loop that never ends, or just a long run. Frozen there; scrub back to watch it.`);
           else if (res.timeout) status('Stopped after 2 seconds — probably a loop that never ends.');
-          else if (window.scratchRun.recursion) status(`The calls kept piling up — stopped at ${window.scratchRun.recursion.depth.toLocaleString()} calls deep. Showing the deepest step.`);
+          else if (window.scratchRun.recursion) status(`Python stopped the run: ${(window.scratchRun.recursion.depth - 1).toLocaleString()} calls deep, past its recursion limit. Showing the deepest step.`);
           else if (err) status(`${err.type} on line ${err.line ?? '?'}: ${err.message} — ${n} step${n === 1 ? '' : 's'} ran.`);
           else status(`Ran ${n} step${n === 1 ? '' : 's'}.`);
           if (n) { showListing(code); $('scratch-scrub').max = String(n - 1); $('scratch-scrubber').hidden = false; }
@@ -1114,7 +1134,7 @@
         if (lastShown) render(lastShown, false);
         status('Stopped. Your code is still in the editor — press Run to run it again.');
       }
-      $('ctl-run').addEventListener('click', run);
+      $('ctl-run').addEventListener('click', () => run());
       $('ctl-play').addEventListener('click', () => (playing() ? pause() : play()));
       $('ctl-back').addEventListener('click', () => { pause(); if (window.scratchRun) showStep(window.scratchRun.current - 1); });
       $('ctl-fwd').addEventListener('click', () => { pause(); if (window.scratchRun) showStep(window.scratchRun.current + 1); });

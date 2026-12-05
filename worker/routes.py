@@ -7,6 +7,7 @@ Progress and today come in with each call (D7/D11) and changed progress goes bac
 import copy
 import datetime as dt
 import json
+import math
 import sys
 
 sys.path.insert(0, "/app")
@@ -18,7 +19,9 @@ import stage_emitter   # noqa: E402
 
 _FORCE_TIMEOUT = False  # Task 189: set only while answering the shim's __timeout route
 SCRATCH_MAX_STEPS = 1000  # Scratch S6: the Scratch Pad's step cap (route /api/scratch-trace)
-SCRATCH_RECURSION_LIMIT = 360  # Scratch S13: recursion limit during a scratch run (restored after). 360 → ~352 frames deep: a 1-step-per-call runaway raises RecursionError at ~352 steps, while a 3-step-per-call walk (132's no-seen draft) still meets the 1,000-step cap first (S12 behaviour kept)
+SCRATCH_MAX_STEPS_LIMIT = 10000  # the most a scratch run may ask for (body "max_steps", clamped to 1..this)
+USER_RECURSION_LIMIT = 1000  # user code gets Python's usual recursion headroom, counted from its module frame
+TRACER_FRAMES = 5  # the tracer's own frames on top of the deepest user frame (measured), so the user keeps the full 1,000
 
 
 def _index_users(code, structure):
@@ -90,6 +93,13 @@ def _stack_recorder_off():
         tracer._depth = _orig_depth
 
 
+def _scratch_cap(asked):
+    """The step cap for one scratch run: SCRATCH_MAX_STEPS unless the body asks for another, clamped to 1..10,000."""
+    if isinstance(asked, bool) or not isinstance(asked, (int, float)) or not math.isfinite(asked):
+        return SCRATCH_MAX_STEPS
+    return max(1, min(SCRATCH_MAX_STEPS_LIMIT, int(asked)))
+
+
 def _walk_roles(code, structure):
     """Scratch S12, static: what the graph device needs besides _index_users.
     loop_users — For-loop target names whose iterable contains `structure[...]` (`for nxt in graph[node]`,
@@ -118,9 +128,27 @@ def _run_trace(code, data=None, session=None):
     # Task 188: the subprocess always ran on a serialized COPY of data, so user code that mutates its input
     # (nums.sort(), letters.reverse()) never touched the caller's dicts. In-process it would: the checks
     # route echoes c["input"] back and /api/choices traces two programs on the same data — so copy here.
-    result = json.loads(json.dumps(tracer.run_one({"code": code, "data": copy.deepcopy(data or {})})))
+    # The recursion limit counts every frame on the stack, the worker's own too. Set it relative to here, so the
+    # user's module frame and its calls get Python's usual 1,000 wherever this runs from; put it back after,
+    # also when the user's code changed it.
+    saved_limit = sys.getrecursionlimit()
+    sys.setrecursionlimit(_stack_depth() + 1 + USER_RECURSION_LIMIT + TRACER_FRAMES)   # +1: tracer.run_one's frame
+    try:
+        traced = tracer.run_one({"code": code, "data": copy.deepcopy(data or {})})
+    finally:
+        sys.setrecursionlimit(saved_limit)
+    result = json.loads(json.dumps(traced))
     result["timeout"] = False
     return result
+
+
+def _stack_depth():
+    """Frames on the stack, counting the caller's own frame."""
+    f, n = sys._getframe(1), 0
+    while f is not None:
+        n += 1
+        f = f.f_back
+    return n
 
 
 engine.run_trace = _run_trace  # stage_emitter and run_checks look it up on the module at call time
@@ -195,19 +223,22 @@ def _post(route, body, prog, today):
         # Scratch S6: the same in-process tracer, at the Scratch Pad's tighter step cap (SCRATCHPAD-PLAN safety
         # rails: 1,000, not the lessons' 2,000). tracer.run_one reads MAX_STEPS at call time, so swap it for this
         # one run and always restore it — lesson routes keep 2,000. No second runner.
+        # The page may ask for a longer run ("Run with 10,000 steps"): body max_steps, clamped to 1..10,000.
+        # User code gets the usual recursion headroom (_run_trace), so a runaway recursion usually meets the step
+        # cap first; the page reads the deep stack and says so.
         saved = tracer.MAX_STEPS
-        tracer.MAX_STEPS = SCRATCH_MAX_STEPS
+        tracer.MAX_STEPS = cap = _scratch_cap(body.get("max_steps"))
         stacks, returns = _stack_recorder()   # S13: the call stack per step, without touching tracer.py
-        # S13: a lower recursion limit for scratch runs only, so runaway recursion raises RecursionError (the frozen
-        # stack + card) well inside the 1,000-step cap — at ~1 step per call, Python's default 1,000 would race it.
-        saved_limit = sys.getrecursionlimit()
-        sys.setrecursionlimit(SCRATCH_RECURSION_LIMIT)
         try:
             result = _run_trace(body["code"], body.get("data"))
         finally:
-            sys.setrecursionlimit(saved_limit)
             tracer.MAX_STEPS = saved
             _stack_recorder_off()
+        if result.get("stopped") == "step_limit":   # the fact, not a diagnosis: a long finite run stops here too
+            fact = f"Stopped at the {cap:,}-step limit."
+            for err in [result.get("error")] + [s.get("error") for s in result.get("steps") or []]:
+                if err and err.get("type") == "StepLimit":
+                    err["message"] = fact
         if len(stacks) == len(result.get("steps") or []):
             for st, step in zip(stacks, result["steps"]):
                 if step.get("resume") and st["frames"]:
