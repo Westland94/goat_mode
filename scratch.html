@@ -33,7 +33,7 @@
         <input type="text" id="scratch-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. 3, 1, 4, 1, 5">
         <button type="button" class="btn" id="scratch-parse">Show it</button>
       </div>
-      <p id="scratch-help" class="muted mt">List: values separated by commas — e.g. 3, 1, 4, 1, 5</p>
+      <p id="scratch-help" class="muted mt">List: values separated by commas — e.g. 3, 1, 4 or 'a', 'b' or True, None — or a Python list like [[1, 2], [3]]</p>
       <div id="scratch-fixit" class="sp-fixit" role="alert" hidden></div>
       <div id="scratch-render" aria-live="polite"><p class="muted mt" id="scratch-empty">Your structure will appear here.</p></div>
       <div id="scratch-stackwrap"></div>
@@ -78,31 +78,132 @@
   <script>
     // Scratch S3: static shell. The type picker marks one type active; the controls only log (S6/S7 wire them).
     // Scratch S4: List / String input — parse → validate (≤ 25) → render boxes / character cells immediately, and
-    // pre-fill the editor with the definition line for that exact data. Bad input gets a fix-it message; nothing is
-    // trimmed or coerced. Dict / Graph input comes later (S5+).
+    // put the definition line for that exact data into the editor (replacing only the old definition line; the rest
+    // of the code is kept). Bad input gets a fix-it message; nothing is trimmed or coerced. Dict / Graph input comes later (S5+).
     (() => {
       const CAP = 25;
       const $ = (id) => document.getElementById(id);
       const types = [...document.querySelectorAll('#scratch-types [data-type]')];
-      const PLACEHOLDER = { list: 'e.g. 3, 1, 4, 1, 5', string: 'e.g. racecar', dict: 'Dicts come from your code', graph: 'e.g. depot->market, market->harbor' };
-      // Scratch S5: ONE graph format — directed edges written from->to, separated by commas. This line is the help.
-      const HELP = { list: 'List: values separated by commas — e.g. 3, 1, 4, 1, 5', string: 'String: just type the text — e.g. racecar',
+      const PLACEHOLDER = { list: 'e.g. 3, 1, 4, 1, 5', string: 'e.g. racecar', dict: 'Dicts come from your code', graph: 'e.g. 1->2, 2->3, 3-4, 5' };
+      // Scratch S5: the graph format — from->to (one way), a-b (both ways) or a lone node, separated by commas. This line is the help.
+      const HELP = { list: 'List: values separated by commas — e.g. 3, 1, 4 or \'a\', \'b\' or True, None — or a Python list like [[1, 2], [3]]',
+        string: 'String: just type the text — e.g. racecar',
         dict: 'Dict: no input to paste — dicts come from your code, and you\'ll see them when you run it.',
-        graph: 'Graph: edges as from->to, separated by commas — e.g. depot->market, market->harbor, market->cliff' };
-      const NODE_CAP = 14, NAME = /^[A-Za-z_][A-Za-z0-9_]*$/;
+        graph: 'Graph: from->to (one way), a-b (both ways) or a lone node, separated by commas; nodes are numbers or names — e.g. 1->2, 2->3, 3-4, 5' };
+      const NODE_CAP = 14, NAME = /^[A-Za-z_][A-Za-z0-9_]*$/, INT_NODE = /^(0|[1-9][0-9]*)$/;
       const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-      const NUMBER = /^-?(0|[1-9][0-9]*)(\.[0-9]+)?$/;   // a Python int/float literal; "007" or "1e3" stay strings (no coercion)
+      // a Python int/float literal: 3, -2, 0.5, .5, 1e3, -2.5E-3. "007" stays a string (Python rejects it as a number).
+      const NUMBER = /^-?(?:(?:0|[1-9][0-9]*)(?:\.[0-9]+)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$/;
       const pyStr = (t) => "'" + t.replace(/\\/g, '\\\\').replace(/'/g, "\\'") + "'";
       const dqStr = (t) => '"' + t.replace(/\\/g, '\\\\').replace(/"/g, '\\"') + '"';
+      // Python's repr() of a str: single quotes unless the text has ' and no "; control characters escaped
+      function pyRepr(t) {
+        const q = t.includes("'") && !t.includes('"') ? '"' : "'";
+        let out = q;
+        for (const ch of t) {
+          const c = ch.codePointAt(0);
+          if (ch === '\\') out += '\\\\'; else if (ch === q) out += '\\' + q;
+          else if (ch === '\n') out += '\\n'; else if (ch === '\r') out += '\\r'; else if (ch === '\t') out += '\\t';
+          else if (c < 0x20 || c === 0x7f) out += '\\x' + c.toString(16).padStart(2, '0');
+          else out += ch;
+        }
+        return out + q;
+      }
+      const nodeRepr = (n) => (INT_NODE.test(n) ? n : pyRepr(n));   // a graph node: int nodes are ints in Python
+      const LITERALS = { True: 'True', False: 'False', None: 'None' };
+      // a quoted string at src[i] (' or ", Python escapes) → {value, end} or {error}
+      function readQuoted(src, i) {
+        const q = src[i]; let v = '';
+        const ESC = { n: '\n', t: '\t', r: '\r', '0': '\0', '\\': '\\', "'": "'", '"': '"', a: '\x07', b: '\b', f: '\f', v: '\v' };
+        for (let j = i + 1; j < src.length; j++) {
+          const c = src[j];
+          if (c === q) return { value: v, end: j + 1 };
+          if (c !== '\\') { v += c; continue; }
+          const e = src[++j];
+          if (e === undefined) break;
+          const hex = { x: 2, u: 4, U: 8 }[e];
+          if (hex) {
+            const h = src.substr(j + 1, hex);
+            if (!new RegExp(`^[0-9a-fA-F]{${hex}}$`).test(h)) return { error: `\\${e} needs ${hex} hex digits after it.` };
+            v += String.fromCodePoint(parseInt(h, 16)); j += hex;
+          } else v += ESC[e] !== undefined ? ESC[e] : '\\' + e;   // an unknown escape keeps its backslash, as in Python
+        }
+        return { error: `The quote ${q} that starts ${src.slice(i, i + 12)}${src.length > i + 12 ? '…' : ''} is never closed — add the closing ${q}.` };
+      }
+      // A Python/JSON list literal → [{kind, text, py}] (py: the item's Python source), or {error}.
+      // Ints, floats, strings, True/False/None (JSON's true/false/null too) and nested lists.
+      function parseListLiteral(src) {
+        let i = 0;
+        const ws = () => { while (i < src.length && /\s/.test(src[i])) i++; };
+        const fail = (msg) => { throw new Error(msg); };
+        const near = () => (i >= src.length ? 'the end' : `"${src.slice(i, i + 10)}"`);
+        const unclosed = 'A [ is never closed — add the missing ] at the end.';
+        function value() {
+          ws();
+          const c = src[i];
+          if (c === '[') {
+            i++; const items = []; ws();
+            if (src[i] === ']') { i++; return { kind: 'list', items, text: '[]', py: '[]' }; }
+            for (;;) {
+              items.push(value()); ws();
+              if (src[i] === ',') { i++; ws(); if (src[i] === ']') { i++; break; } continue; }   // a trailing comma is fine, as in Python
+              if (src[i] === ']') { i++; break; }
+              fail(src[i] === undefined ? unclosed : `Expected a comma or ] at ${near()}.`);
+            }
+            const py = `[${items.map((x) => x.py).join(', ')}]`;
+            return { kind: 'list', items, text: py, py };
+          }
+          if (c === "'" || c === '"') {
+            const s = readQuoted(src, i); if (s.error) fail(s.error);
+            i = s.end; return { kind: 'str', text: s.value, py: pyRepr(s.value) };
+          }
+          const m = src.slice(i).match(/^[^\s,[\]]+/);
+          if (!m) fail(c === undefined ? unclosed : `Expected a value at ${near()}.`);
+          const tok = m[0]; i += tok.length;
+          if (NUMBER.test(tok)) return { kind: 'num', text: tok, py: tok };
+          const lit = LITERALS[tok] || { true: 'True', false: 'False', null: 'None' }[tok];
+          if (lit) return { kind: 'lit', text: lit, py: lit };
+          if (/^-?\.?[0-9]/.test(tok)) fail(`${tok} isn't a Python number — quote it ('${tok}') if you meant text.`);
+          return fail(`${tok} isn't a value — put quotes around text, like '${tok}'.`);
+        }
+        try {
+          const v = value(); ws();
+          if (i < src.length) fail(`Unexpected ${near()} after the list's closing ] — put everything inside one [ ].`);
+          return v.items;
+        } catch (e) { return { error: e.message }; }
+      }
+      // Comma-separated input → items. An item that starts with a quote is a quoted string (commas inside it are
+      // kept); True/False/None are Python's; numbers are numbers; anything else is text, kept exactly as typed.
+      function parseCommaList(raw) {
+        const items = []; let i = 0;
+        const empty = () => ({ error: `Value ${items.length + 1} is empty — remove the extra comma.` });
+        for (;;) {
+          while (i < raw.length && /\s/.test(raw[i])) i++;
+          if (raw[i] === "'" || raw[i] === '"') {
+            const s = readQuoted(raw, i); if (s.error) return { error: s.error };
+            i = s.end; while (i < raw.length && /\s/.test(raw[i])) i++;
+            if (i < raw.length && raw[i] !== ',') return { error: `Value ${items.length + 1} has text after its closing quote — put a comma between values.` };
+            items.push({ kind: 'str', text: s.value, py: pyRepr(s.value) });
+          } else {
+            let j = raw.indexOf(',', i); if (j === -1) j = raw.length;
+            const t = raw.slice(i, j).trim(); i = j;
+            if (t === '') return empty();
+            items.push(NUMBER.test(t) ? { kind: 'num', text: t, py: t } : LITERALS[t] ? { kind: 'lit', text: t, py: t } : { kind: 'str', text: t, py: pyRepr(t) });
+          }
+          if (i >= raw.length) return items;
+          i++;   // the comma
+          if (!raw.slice(i).trim()) return empty();
+        }
+      }
       function parse(type, raw) {
         if (type === 'list') {
           if (!raw.trim()) return { error: 'Type at least one value, separated by commas — like 3, 1, 4.' };
-          const parts = raw.split(',').map((t) => t.trim());
-          if (parts.length > CAP) return { error: `That's ${parts.length} values — the Scratch Pad shows up to ${CAP}. Remove ${parts.length - CAP} and try again.` };
-          const empty = parts.findIndex((t) => t === '');
-          if (empty !== -1) return { error: `Value ${empty + 1} is empty — remove the extra comma.` };
-          const items = parts.map((t) => NUMBER.test(t) ? { kind: 'num', text: t } : { kind: 'str', text: t });
-          return { type, name: 'nums', items, definition: `nums = [${items.map((x) => x.kind === 'num' ? x.text : pyStr(x.text)).join(', ')}]` };
+          const t = raw.trim();
+          if (t[0] !== '[' && t[t.length - 1] === ']') return { error: 'It ends with ] but doesn\'t start with [ — add the [ at the start, or remove the ].' };
+          const items = t[0] === '[' ? parseListLiteral(t) : parseCommaList(raw);   // [ … ]: a Python list literal
+          if (items.error) return { error: items.error };
+          if (items.length > CAP) return { error: `That's ${items.length} values — the Scratch Pad shows up to ${CAP}. Remove ${items.length - CAP} and try again.` };
+          return { type, name: 'nums', items, definition: `nums = [${items.map((x) => x.py).join(', ')}]` };
         }
         if (type === 'string') {
           if (raw === '') return { error: 'Type some text — like racecar.' };
@@ -111,23 +212,31 @@
           return { type, name: 's', items: chars.map((c) => ({ kind: 'char', text: c })), definition: `s = ${dqStr(raw)}` };
         }
         if (type === 'graph') {
-          if (!raw.trim()) return { error: 'Type at least one edge — like depot->market.' };
+          if (!raw.trim()) return { error: 'Type at least one edge — like 1->2 or depot->market.' };
           const parts = raw.split(',').map((t) => t.trim());
-          const nodes = [], adj = {}, seen = new Set();
+          const nodes = [], adj = {}, seen = new Map();
           const add = (n) => { if (!(n in adj)) { adj[n] = []; nodes.push(n); } };
           for (let k = 0; k < parts.length; k++) {
             const piece = parts[k];
-            if (piece === '') return { error: `Edge ${k + 1} is empty — remove the extra comma.` };
-            const m = piece.match(/^(.*?)\s*->\s*(.*)$/);
-            if (!m) return { error: `"${piece}" isn't an edge — write it as from->to, like depot->market.` };
-            const [from, to] = [m[1].trim(), m[2].trim()];
-            for (const n of [from, to]) if (!NAME.test(n)) return { error: `"${n || '(blank)'}" in "${piece}" isn't a node name — use letters, digits and _, starting with a letter.` };
-            if (seen.has(`${from}->${to}`)) return { error: `${from}->${to} is listed twice — keep one.` };
-            seen.add(`${from}->${to}`); add(from); add(to); adj[from].push(to);
+            if (piece === '') return { error: `Item ${k + 1} is empty — remove the extra comma.` };
+            // from->to (one way), a-b (both ways), or a lone node
+            const m = piece.match(/^(.*?)\s*->\s*(.*)$/) || piece.match(/^(.*?)\s*-\s*(.*)$/);
+            const ends = m ? [m[1].trim(), m[2].trim()] : [piece];
+            for (const n of ends) if (!NAME.test(n) && !INT_NODE.test(n)) return { error: `"${n || '(blank)'}" in "${piece}" isn't a node name — use a number like 1, or letters, digits and _ starting with a letter.` };
+            if (!m) { add(piece); continue; }
+            const [from, to] = ends, both = !piece.includes('->') && from !== to;
+            const pairs = both ? [[from, to], [to, from]] : [[from, to]];
+            for (const [a, b] of pairs) {
+              const e = `${a}->${b}`;
+              if (seen.has(e)) return { error: `${e} is listed twice${seen.get(e) !== e || piece !== e ? ` (by "${seen.get(e)}" and "${piece}")` : ''} — keep one.` };
+              seen.set(e, piece);
+            }
+            add(from); add(to);
+            for (const [a, b] of pairs) adj[a].push(b);
           }
           if (nodes.length > NODE_CAP) return { error: `That's ${nodes.length} nodes — the Scratch Pad shows up to ${NODE_CAP}. Remove ${nodes.length - NODE_CAP} and try again.` };
           const edges = nodes.flatMap((n) => adj[n].map((t) => [n, t]));
-          const def = `graph = {${nodes.map((n) => `${pyStr(n)}: [${adj[n].map(pyStr).join(', ')}]`).join(', ')}}`;
+          const def = `graph = {${nodes.map((n) => `${nodeRepr(n)}: [${adj[n].map(nodeRepr).join(', ')}]`).join(', ')}}`;
           return { type, name: 'graph', nodes, edges, definition: def };
         }
         return { error: 'Dicts come from your code — there\'s no input to paste. Pick List, String or Graph to paste an input.' };
@@ -156,7 +265,7 @@
         return svg;
       }
       let lastShown = null;   // S7: the last structure the stage showed (Stop puts it back)
-      function render(res, prefill = true) {   // S7: Stop redraws the stage with prefill = false (the editor is never touched)
+      function render(res) {   // draws the stage only; the editor is changed by putDefinition
         if (!res.error) lastShown = res;
         const box = $('scratch-render'), fix = $('scratch-fixit');
         box.replaceChildren();
@@ -164,20 +273,66 @@
         fix.hidden = true; fix.textContent = '';
         if (res.type === 'graph') {
           box.append(el('p', 'muted', `${res.name} — ${res.nodes.length} node${res.nodes.length === 1 ? '' : 's'}, ${res.edges.length} edge${res.edges.length === 1 ? '' : 's'}`), renderGraph(res));
-          if (prefill) $('scratch-code').value = res.definition + '\n';
           return;
         }
         const row = el('div', 'sp-cells'); row.id = 'scratch-cells'; row.dataset.kind = res.type;
         res.items.forEach((x, i) => {
           const cell = el('div', 'sp-cell'); cell.dataset.index = i;
-          cell.append(el('div', 'sp-val', x.kind === 'str' ? pyStr(x.text) : x.text), el('div', 'sp-idx', String(i)));
+          cell.append(el('div', 'sp-val', x.py ?? x.text), el('div', 'sp-idx', String(i)));   // strings quoted, numbers and True/None bare
           row.append(cell);
         });
         box.append(el('p', 'muted', `${res.name} — ${res.items.length} ${res.type === 'string' ? 'character' : 'value'}${res.items.length === 1 ? '' : 's'}`), row);
-        if (prefill) $('scratch-code').value = res.definition + '\n';
+      }
+      // The editor gets the definition without losing the user's code. An empty editor, or one holding only the line
+      // this page put there last, is replaced. Otherwise the first top-level `name = …` line (through its closing
+      // bracket, if the literal spans lines) is replaced, or the definition goes in as a new first line. The edit goes
+      // through execCommand('insertText') so Ctrl+Z in the editor undoes it (setRangeText if that's unavailable).
+      let lastInserted = null;
+      function bracketDepth(line) {   // open minus closed brackets on a line, outside strings and comments
+        let d = 0, q = null;
+        for (let i = 0; i < line.length; i++) {
+          const c = line[i];
+          if (q) { if (c === '\\') i++; else if (c === q) q = null; continue; }
+          if (c === '#') break;
+          if (c === "'" || c === '"') q = c; else if ('([{'.includes(c)) d++; else if (')]}'.includes(c)) d--;
+        }
+        return d;
+      }
+      function editCode(a, b, text) {
+        const ta = $('scratch-code'), back = document.activeElement;
+        ta.focus(); ta.setSelectionRange(a, b);
+        let ok = false;
+        try { ok = document.execCommand('insertText', false, text); } catch { ok = false; }
+        if (!ok || ta.value.slice(a, a + text.length) !== text) ta.setRangeText(text, a, b, 'end');
+        if (back && back !== ta && typeof back.focus === 'function') back.focus();
+      }
+      function putDefinition(res) {
+        const code = $('scratch-code').value, def = res.definition, lines = code.split('\n');
+        let a = 0, b = 0, text = def + '\n', msg;
+        if (!code.trim() || code.trim() === lastInserted) { b = code.length; msg = `Updated line 1: ${def}`; }
+        else {
+          const re = new RegExp(`^${res.name}\\s*=(?!=)`), k = lines.findIndex((ln) => re.test(ln));
+          if (k === -1) msg = `Added line 1: ${def}`;
+          else {
+            let end = k, depth = bracketDepth(lines[k]);
+            while (depth > 0 && end + 1 < lines.length) depth += bracketDepth(lines[++end]);
+            if (depth > 0) end = k;   // never closes: just the one line
+            a = k ? lines.slice(0, k).join('\n').length + 1 : 0;
+            b = a + lines.slice(k, end + 1).join('\n').length;
+            text = def; msg = `Updated line ${k + 1}: ${def}`;
+          }
+        }
+        if (code.slice(a, b) !== text) editCode(a, b, text);
+        lastInserted = def;
+        return msg;
       }
       const current = () => document.body.dataset.scratchType || 'list';
-      const go = () => render(parse(current(), $('scratch-input').value));
+      const go = () => {
+        const res = parse(current(), $('scratch-input').value);
+        if (!res.error && $('scratch-code').hidden) clearRunView();   // a run's listing is up: back to the editor first
+        render(res);
+        if (!res.error) status(putDefinition(res));
+      };
       $('scratch-parse').addEventListener('click', go);
       $('scratch-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       $('scratch-input').addEventListener('paste', () => setTimeout(go, 0));
@@ -1037,7 +1192,7 @@
         $('scratch-vars-body').replaceChildren(el('p', 'muted', 'Run your code to see every variable, step by step.'));
         $('scratch-stackwrap').replaceChildren();   // S13
         $('scratch-output').hidden = true; $('scratch-stdout').textContent = '';   // sp24: no stale output after Stop / Edit / a new Run
-        if (lastShown) render(lastShown, false);   // S9: the stage goes back to the pasted structure (never touches the editor)
+        if (lastShown) render(lastShown);   // S9: the stage goes back to the pasted structure (never touches the editor)
       }
       // sp18: the first top-level `name = [` / `name = '` / `name = "` line in the code — the worker's first guess
       function staticGuess(code) { const m = code.match(/^([A-Za-z_]\w*)\s*=\s*(?:\[|'|"|[rbuRBU]?"|[rbuRBU]?')/m); return m ? m[1] : null; }
@@ -1063,6 +1218,10 @@
         }
         return null;
       }
+      // the trace binds `name` at the top level (call depth 1) at some step
+      function boundAtTop(res, name) {
+        return (res.steps || []).some((st, k) => !(res.stacks && res.stacks[k] && res.stacks[k].depth > 1) && Object.prototype.hasOwnProperty.call(st.after || {}, name));
+      }
       // opts (the step-cap card's "Run with 10,000 steps"): {code, cap}; Run itself uses the editor and the 1,000 cap
       async function run(opts = {}) {
         const code = opts.code ?? $('scratch-code').value, cap = opts.cap || STEP_CAP;
@@ -1073,7 +1232,7 @@
         let go;
         try { go = await shim(); } catch { $('ctl-run').disabled = false; status('Run works in the web build of GOAT Mode for now — this Mac app build has no in-browser Python.'); return; }
         try {
-          // sp18: the stage structure. Pasted input wins (List / String / Graph, by the picked type). With no pasted
+          // sp18: the stage structure. Pasted input wins (List / String / Graph, by the picked type) if the run uses it. With no pasted
           // structure (List / String / Dict types), the FIRST top-level variable the trace binds to a str or list is
           // promoted (andrew's `s = "…"` + l/r loop). The worker needs the name up front for its static index users,
           // so the first request uses a guess from the code text (the first top-level `name = [ / ' / "` line); if the
@@ -1082,10 +1241,13 @@
           const guess = pasted || (ty === 'graph' ? 'graph' : staticGuess(code));
           const ask = async (name) => { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; };
           let [r, res] = await ask(guess), structure = guess;
-          if (r.ok && !pasted && ty !== 'graph') {
+          // the pasted name is used only if the run binds it at the top level; code that renames it (`arr = [...]`)
+          // gets the promoted variable instead, and code that uses neither gets an empty stage, never the stale paste
+          const usesPasted = !!pasted && r.ok && boundAtTop(res, pasted);
+          if (r.ok && !usesPasted && ty !== 'graph') {
             const promoted = promote(res, code);
             if (promoted && promoted !== guess) { [r, res] = await ask(promoted); }
-            structure = promoted;
+            structure = promoted || pasted;
           }
           if (token !== runToken) return;                      // Stop (or a newer Run) took over while this ran
           if (!r.ok) { status(`The run couldn't start: ${res.error || r.status}`); return; }
@@ -1106,11 +1268,13 @@
           // S9: the list device runs for the List type, on the pasted list's name (S4 contract: nums)
           window.scratchRun.dict = buildDictFrames(window.scratchRun);   // S11: null when no dict is built
           if (structure && current() === 'graph') {   // S12: the graph device (the dict device skips the graph itself)
-            window.scratchRun.graph = buildGraphFrames(window.scratchRun, structure, res, lastShown && lastShown.type === 'graph' ? lastShown.nodes.map(pyStr) : []);
+            window.scratchRun.graph = buildGraphFrames(window.scratchRun, structure, res, usesPasted && lastShown && lastShown.type === 'graph' ? lastShown.nodes.map(nodeRepr) : []);
             if (window.scratchRun.dict && window.scratchRun.dict.name === structure) window.scratchRun.dict = null;
           } else if (structure) {
             window.scratchRun.list = buildListFrames(window.scratchRun, structure);
-            if (!window.scratchRun.list.frames.some((f) => f.values)) window.scratchRun.list = null;   // S13: code that never builds the list keeps the static stage
+            // S13: code that never builds the list keeps the static stage — unless that's a paste the code doesn't use:
+            // then the device stays on and says the name isn't a list at this step
+            if (!window.scratchRun.list.frames.some((f) => f.values) && !(pasted && !usesPasted)) window.scratchRun.list = null;
             window.scratchRun.pointers = buildPointers(window.scratchRun, structure, res.index_users || []);   // S10
             window.scratchRun.cursor = buildCursor(window.scratchRun, structure);   // anim-ic
           }
@@ -1131,7 +1295,7 @@
       async function stop() {
         runToken += 1; clearRunView(); $('ctl-run').disabled = false;
         if (window.goatShimInfo && typeof window.goatShimInfo.restart === 'function') window.goatShimInfo.restart();
-        if (lastShown) render(lastShown, false);
+        if (lastShown) render(lastShown);
         status('Stopped. Your code is still in the editor — press Run to run it again.');
       }
       $('ctl-run').addEventListener('click', () => run());
