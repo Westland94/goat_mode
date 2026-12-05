@@ -48,6 +48,30 @@ async function toLastStep(page) {
     await page.click('#ctl-fwd');
     const during = await page.locator('#scratch-cells .sp-cell').count();
     check(during === 3, 'list program: stage has 3 cells while stepping', during);
+
+    // 3. a class whose __repr__ reads an attribute: snapshots inside __init__ must not break the run
+    const nodeStatus = await run(page, 'class Node:\n    def __init__(self, val):\n        self.val = val\n    def __repr__(self):\n        return f"Node({self.val})"\n\nhead = Node(1)\nprint(head)\n');
+    check(/^Ran \d+ steps\.$/.test(nodeStatus.trim()), 'Node __repr__ program: "Ran N steps." with no error', nodeStatus);
+    await toLastStep(page);
+    const nodeOut = await page.textContent('#scratch-stdout');
+    check(nodeOut === 'Node(1)', 'Node __repr__ program: Output shows Node(1)', nodeOut);
+
+    // 4. the __main__ guard runs main()
+    const mainStatus = await run(page, 'def main():\n    print("hi")\n\nif __name__ == "__main__":\n    main()\n');
+    check(/^Ran \d+ steps\.$/.test(mainStatus.trim()), '__main__ guard program ran', mainStatus);
+    await toLastStep(page);
+    const mainOut = await page.textContent('#scratch-stdout');
+    check(mainOut === 'hi', '__main__ guard program: Output shows hi', mainOut);
+
+    // 5. input() gives a clear error, not an I/O error
+    const inputStatus = await run(page, 'name = input("name? ")\n');
+    check(inputStatus.includes('InputNotSupported') && inputStatus.includes("input() can't read typing here")
+      && !inputStatus.includes('Errno'), 'input(): status names InputNotSupported with the friendly message', inputStatus);
+
+    // 6. a repr longer than the tracer's cap is cut; the page copes
+    const bigStatus = await run(page, 'big = list(range(3000))\nx = 1\n');
+    check(/^Ran 2 steps\.$/.test(bigStatus.trim()), 'long list program ran', bigStatus);
+    await toLastStep(page);
   } catch (e) {
     check(false, `no exception (${e.message})`, String(e.stack || e));
   } finally {
