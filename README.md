@@ -53,3 +53,11 @@ Then open `http://127.0.0.1:8780/`. The first load takes ~5 s while Pyodide boot
 **Creating the GitHub repo (`goat-mode`) and publishing this folder with GitHub Pages hasn't been done.**
 - **Why:** it needs Andrew's go-ahead for repo creation and access, plus the Pages setting (the source branch/folder).
 - **Nothing has been pushed anywhere.** Per ROADMAP's P8 escalation rule, if the GitHub App asks for repo access or Pages needs a Settings toggle, that goes to Andrew; it isn't routed around.
+
+## Tests
+- **Python (`tests/`, pytest):** `python3 -m pytest tests -q`. Loads `py/` the way the worker does (in-process tracer, the repo's `problems/`).
+  - `test_content.py`: every problem's `fix.recommended` passes its checks and its `draft_code` fails one.
+  - `test_checkpoint_baseline.py`: every lesson checkpoint's answer matches `tests/fixtures/checkpoint_baseline.json`. After an intended change, regenerate it with `python3 -B tests/tools/make_checkpoint_baseline.py` and commit the diff.
+  - `test_known_bugs.py`: known bugs as `xfail(strict=True)` tests. A fix makes its test pass; remove the marker in the same change.
+- **Browser (`tests/e2e/`, Node + Playwright, not run by pytest):** `cd tests/e2e && npm install && npx playwright install chromium`, then `node scratch.smoke.js`. `harness.js` serves the repo from disk (no HTTP server) and maps the jsDelivr Pyodide URLs to a local Pyodide 314.0.8: `$PYODIDE_DIR` if set, else `tests/e2e/node_modules/pyodide` (from `npm install`).
+- **CI:** `.github/workflows/ci.yml` runs both on every push and pull request.
