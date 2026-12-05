@@ -1,0 +1,12 @@
+{
+  "name": "goat-mode-e2e",
+  "private": true,
+  "description": "Browser checks for GOAT Mode (Playwright + a local Pyodide). Not part of the shipped site.",
+  "scripts": {
+    "smoke": "node scratch.smoke.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "pyodide": "314.0.8"
+  }
+}
