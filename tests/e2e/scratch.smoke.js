@@ -9,7 +9,6 @@ function check(ok, what, got) {
 }
 
 async function run(page, code) {
-  await page.evaluate(() => { const e = document.getElementById('scratch-edit'); if (e && !e.hidden) e.click(); });
   await page.fill('#scratch-code', code);
   await page.click('#ctl-run');
   return settled(page);
@@ -71,7 +70,6 @@ async function allSteps(page) {
     check(!out.hidden && out.text === '1', 'Output shows 1 on the last step', out);
 
     // 2. a pasted list: the stage draws one cell per value, before and during the run
-    await page.evaluate(() => { const e = document.getElementById('scratch-edit'); if (e && !e.hidden) e.click(); });
     await page.click('#type-list');
     await page.fill('#scratch-input', '3, 1, 4');
     await page.press('#scratch-input', 'Enter');
