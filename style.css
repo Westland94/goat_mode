@@ -295,6 +295,13 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-card.gone { animation: sp-out 400ms ease-out forwards; border-style: dashed; }
 .sp-card.gone .sp-cv, .sp-card.gone .sp-key { color: var(--soft); }
 @media (prefers-reduced-motion: reduce) { .sp-card.gone { display: none; } }
+/* Scratch Pad: the grid device (a list of lists: column indices on top, row indices on the left) and the set
+   device (unordered chips). Cells reuse .sp-cell and its write / read / added / gone states. */
+.sp-grid { display: grid; grid-template-columns: auto repeat(var(--cols, 1), minmax(40px, max-content)); gap: 4px 6px; align-items: center; justify-content: start; margin-top: 12px; }
+.sp-grid > .sp-idx { font-family: var(--mono); font-size: var(--fs-xs); color: var(--soft); text-align: center; padding: 0 4px; }
+.sp-grid .sp-cell.read .sp-val { border-color: var(--vesper); }
+@media (prefers-reduced-motion: reduce) { .sp-grid .sp-gone-row { display: none; } }
+.sp-set .sp-val { border-radius: 999px; }
 /* Scratch Pad (S12): the live graph — assembly (pending → present), current / visited / revisited, the walked
    edge, skipped edges. Existing tokens only; the motion reuses sp-add and the C2 var-flash idea. */
 @keyframes sp-ring { from { stroke-width: 8; } to { stroke-width: 3; } }
