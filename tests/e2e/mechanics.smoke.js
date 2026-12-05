@@ -150,16 +150,37 @@ const STALL = 'x = sum(range(10**9))\n';
     check((await page.textContent('#ctl-play')) === 'Pause', 'Space: plays', await page.textContent('#ctl-play'));
     await page.keyboard.press('Space');
     check((await page.textContent('#ctl-play')) === 'Play', 'Space again: pauses', await page.textContent('#ctl-play'));
-    // Space on a focused button: plays, and the button does not also press itself
+    const focusedTag = () => page.evaluate(() => document.activeElement.tagName);
+    check((await focusedTag()) === 'BODY', 'Space above was pressed with focus on the page body', await focusedTag());
+    // Space on a focused button keeps its native meaning: it presses that button, once, and never starts Play
     await page.keyboard.press('Home');
-    await page.click('#ctl-fwd');
-    const at = (await stepNo(page))[0];
+    await page.focus('#ctl-fwd');
     await page.keyboard.press('Space');
-    const once = { at: (await stepNo(page))[0], play: await page.textContent('#ctl-play') };
+    await page.waitForTimeout(150);
+    const fwd = { at: (await stepNo(page))[0], play: await page.textContent('#ctl-play') };
+    check(fwd.at === 2 && fwd.play === 'Play', 'Space on the focused Step forward button: exactly one step, no Play', fwd);
+    // ←/→ still step while a button has focus (buttons don't use them)
+    await page.keyboard.press('ArrowRight');
+    check((await stepNo(page))[0] === 3, '→ with a button focused: steps', await stepNo(page));
+    await page.focus('#ctl-play');
     await page.keyboard.press('Space');
-    const twice = { at: (await stepNo(page))[0], play: await page.textContent('#ctl-play') };
-    check(at === 2 && once.at === 2 && once.play === 'Pause' && twice.at === 2 && twice.play === 'Play',
-      'Space on the focused Step forward button: toggles Play only (no extra step)', { at, once, twice });
+    await page.waitForTimeout(150);
+    const p1 = await page.textContent('#ctl-play');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    const p2 = await page.textContent('#ctl-play');
+    check(p1 === 'Pause' && p2 === 'Play', 'Space on the focused Play button: toggles exactly once per press', { p1, p2 });
+    // a type-picker radio responds to Space (and Play doesn't start)
+    await page.focus('#type-string');
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(150);
+    const radio = { checked: await page.getAttribute('#type-string', 'aria-checked'), play: await page.textContent('#ctl-play') };
+    check(radio.checked === 'true' && radio.play === 'Play', 'Space on a focused type-picker button picks it, no Play', radio);
+    await page.focus('#type-list'); await page.keyboard.press('Space');
+    check((await page.getAttribute('#type-list', 'aria-checked')) === 'true', 'Space picks List again', null);
+    if (!(await page.evaluate(() => !!window.scratchRun))) await run(page, LOOP_300);   // picking a type may clear the run
+    await page.click('#scratch-title');
+    await page.keyboard.press('Home'); await page.keyboard.press('ArrowRight');
     // not inside the code box: arrows move the caret, Space types a space
     const code = await page.inputValue('#scratch-code');
     await page.focus('#scratch-code');
@@ -169,9 +190,18 @@ const STALL = 'x = sum(range(10**9))\n';
     check((await stepNo(page))[0] === 2 && (await page.textContent('#ctl-play')) === 'Play' && edited === code.replace('t = 0', 't =  0'),
       'in the code box the shortcuts do not fire (Space types)', { step: await stepNo(page), edited });
     const hint = (await page.textContent('#scratch-shortcuts')).trim();
-    check(hint === '← → step · Space play · Home/End', 'shortcut hint by the controls', hint);
+    check(hint === '← → step · Space play · Home/End' && await page.isVisible('#scratch-shortcuts'), 'shortcut hint shown by the controls (mouse + keyboard)', hint);
     check(!logs.some((l) => l.startsWith('PAGEERR')), 'no page errors', logs.filter((l) => l.startsWith('PAGEERR')));
   } catch (e) { console.log('FAIL', e); failed = true; } finally { await close(); }
+
+  // 8. the shortcut hint is hidden on a touch-only phone, shown with a mouse
+  {
+    const { page: phone, close: closePhone } = await openPage('/scratch.html', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      const touch = await phone.evaluate(() => ({ coarse: matchMedia('(hover: none) and (pointer: coarse)').matches, shown: !!document.getElementById('scratch-shortcuts').offsetParent }));
+      check(touch.coarse && !touch.shown, 'touch-only phone: the shortcut hint is hidden', touch);
+    } catch (e) { console.log('FAIL', e); failed = true; } finally { await closePhone(); }
+  }
 
   if (failures.length || failed) { console.log(`\n${failures.length} check(s) failed`); process.exit(1); }
   console.log('\nall mechanics checks passed');

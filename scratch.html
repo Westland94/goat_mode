@@ -1546,16 +1546,18 @@
       $('scratch-scrub').addEventListener('input', (e) => { pause(); if (window.scratchRun) showStep(Number(e.target.value)); });
       $('ctl-stop').addEventListener('click', stop);
       // Keyboard: ← → step, Space play/pause, Home/End first/last step — not while typing (the code box, the input,
-      // the speed select, the scrubber) and not with a modifier. Space on a focused button plays too; its keydown
-      // default is cancelled so the button doesn't also press itself on keyup.
+      // the speed select, the scrubber) and not with a modifier. Space plays only when focus is on the page or a
+      // non-interactive element: on a focused button, link or radio it keeps its native meaning (presses that control).
       document.addEventListener('keydown', (e) => {
         if (e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
-        const t = e.target;
+        const t = e.target instanceof Element ? e.target : null;
         if (t && (t.isContentEditable || /^(TEXTAREA|INPUT|SELECT)$/.test(t.tagName))) return;
         const r = window.scratchRun; if (!r || !r.steps.length) return;
         const go = { ArrowLeft: () => r.current - 1, ArrowRight: () => r.current + 1, Home: () => 0, End: () => r.steps.length - 1 }[e.key];
         if (go) { e.preventDefault(); pause(); showStep(go()); return; }
-        if (e.key === ' ' && !e.shiftKey) { e.preventDefault(); if (!e.repeat) (playing() ? pause() : play()); }
+        if (e.key !== ' ' || e.shiftKey) return;
+        if (t && t.closest('button, a[href], summary, [role=button], [role=radio], [role=checkbox], [role=tab], [role=link]')) return;
+        e.preventDefault(); if (!e.repeat) (playing() ? pause() : play());
       });
       // Boot Python ahead of the first Run once the page has been idle a moment after load. The worker boots off the
       // main thread, so the page itself paints as before.

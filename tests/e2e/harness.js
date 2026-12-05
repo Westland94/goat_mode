@@ -46,12 +46,12 @@ async function handle(route) {
 
 // Opens http://goat.test<urlPath>. Returns { browser, context, page, logs, close }.
 // logs collects console messages and page errors ('PAGEERR ...') for assertions or debugging.
-async function openPage(urlPath, { viewport = { width: 1440, height: 900 } } = {}) {
+async function openPage(urlPath, { viewport = { width: 1440, height: 900 }, ...contextOptions } = {}) {
   if (!fs.existsSync(path.join(PYODIDE_DIR, 'pyodide.mjs'))) {
     throw new Error(`No pyodide at ${PYODIDE_DIR} — run npm install in tests/e2e or set PYODIDE_DIR`);
   }
   const browser = await chromium.launch();
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, ...contextOptions });   // e.g. isMobile / hasTouch
   await context.route('**/*', handle);
   const page = await context.newPage();
   const logs = [];
