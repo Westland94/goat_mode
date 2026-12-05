@@ -330,7 +330,8 @@ def _post(route, body, prog, today):
         return 200, result, None
     if route == "/api/checks":
         p = engine.get_problem(body["problem_id"])
-        return 200, engine.run_checks(body["code"], body.get("checks") or p["checks"]), None
+        return 200, engine.run_checks(body["code"], body.get("checks") or p["checks"],
+                                      seq_lenient=p.get("section") == "leetcode"), None
     if route == "/api/verdict":
         return 200, {"verdict": engine.verdict_for(body)}, None
     if route == "/api/attempt":

@@ -3,6 +3,7 @@
   "skill": "binary-search-first-bad",
   "title": "First Bad Version",
   "section": "leetcode",
+  "judging_note": "It's judged on what it prints: build is_bad from first_bad (a version is bad when it's >= first_bad), then end with print(first_bad_version(n, is_bad)).",
   "lc": {
     "number": 278,
     "title": "First Bad Version",

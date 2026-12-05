@@ -3,6 +3,7 @@
   "skill": "two-pointers-move-zeroes",
   "title": "Move Zeroes",
   "section": "leetcode",
+  "judging_note": "It's judged on what it prints: move_zeroes changes nums in place and returns nothing, so call it and end with print(nums).",
   "lc": {
     "number": 283,
     "title": "Move Zeroes",
