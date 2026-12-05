@@ -209,6 +209,9 @@ def _post(route, body, prog, today):
             tracer.MAX_STEPS = saved
             _stack_recorder_off()
         if len(stacks) == len(result.get("steps") or []):
+            for st, step in zip(stacks, result["steps"]):
+                if step.get("resume") and st["frames"]:
+                    st["frames"][0]["line"] = step["line"]   # a resume step is recorded once its frame has moved on
             result["stacks"] = stacks
             result["returns"] = {str(k): v for k, v in returns.items()}
         if body.get("structure"):   # S10: Rule 1(c)'s static index users for the page's pointer inference

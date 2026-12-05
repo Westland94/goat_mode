@@ -25,6 +25,32 @@ async function toLastStep(page) {
   }
 }
 
+// Steps from the first to the last with the forward button; per step: the Variables head, all vars, the group
+// headings and per-group vars (inside a function), the call-stack depth and the "returns" rows.
+async function allSteps(page) {
+  while (!(await page.isDisabled('#ctl-back'))) await page.click('#ctl-back');
+  const out = [];
+  for (let i = 0; i < 1000; i++) {
+    out.push(await page.evaluate(() => {
+      const body = document.getElementById('scratch-vars-body');
+      const vars = {}, local = {}, global = {};
+      for (const tr of body.querySelectorAll('tr.sp-var')) {
+        const g = tr.closest('table').dataset.group, n = tr.dataset.name, v = tr.querySelector('.sp-var-val').textContent;
+        if (g === 'local') local[n] = v; else if (g === 'global') global[n] = v;
+        if (!(n in vars) || g === 'local') vars[n] = v;
+      }
+      const stack = document.getElementById('scratch-callstack');
+      return { head: body.querySelector('p.muted').textContent, vars, local, global,
+        groups: [...body.querySelectorAll('p[data-group]')].map((p) => p.textContent),
+        depth: stack ? Number(stack.dataset.depth) : 0,
+        returning: [...document.querySelectorAll('#scratch-frames .returning')].map((li) => li.textContent) };
+    }));
+    if (await page.isDisabled('#ctl-fwd')) break;
+    await page.click('#ctl-fwd');
+  }
+  return out;
+}
+
 (async () => {
   const { page, logs, close } = await openPage('/scratch.html');
   try {
@@ -72,6 +98,34 @@ async function toLastStep(page) {
     const bigStatus = await run(page, 'big = list(range(3000))\nx = 1\n');
     check(/^Ran 2 steps\.$/.test(bigStatus.trim()), 'long list program ran', bigStatus);
     await toLastStep(page);
+
+    // 7. a line that calls a function: "line 3 calls f", f's line, then "line 3 finishes" with x = 6 and no n
+    const fxStatus = await run(page, 'def f(n):\n    return n*2\nx = f(3)\ny = x + 1\n');
+    check(/^Ran \d+ steps\.$/.test(fxStatus.trim()), 'f/x program ran', fxStatus);
+    const fx = await allSteps(page);
+    const callStep = fx.find((s) => /line 3 calls f$/.test(s.head));
+    check(!!callStep && !('x' in callStep.vars) && !('n' in callStep.vars), 'f/x: a step "line 3 calls f" without x or n', fx.map((s) => s.head));
+    const done = fx.find((s) => /line 3 finishes/.test(s.head));
+    check(!!done && done.vars.x === '6' && !('n' in done.vars), 'f/x: "line 3 finishes" shows x = 6 and no n', done);
+    const inF = fx.find((s) => /line 2$/.test(s.head));
+    check(!!inF && inF.groups[0] === 'in f()' && inF.local.n === '3', 'f/x: the step inside f has an "in f()" group with n = 3', inF);
+
+    // 8. a local that hides a global: two groups, the global keeps its real value
+    await run(page, 'nums = [1, 2]\ndef f(n):\n    nums = n * 2\n    return nums\nx = f(3)\n');
+    const sh = await allSteps(page);
+    const local = sh.find((s) => /line 4$/.test(s.head));
+    check(!!local && local.groups.join() === 'in f(),global' && local.local.nums === '6' && local.global.nums === '[1, 2]',
+      'shadowed: "in f()" has nums = 6, "global" has nums = [1, 2]', local);
+    const top = sh.find((s) => /line 1$/.test(s.head));
+    check(!!top && top.groups.length === 0 && top.vars.nums === '[1, 2]', 'shadowed: module-level steps keep the single table', top);
+
+    // 9. recursion still shows the call-stack strip, 4 frames deep at fact(1)
+    await run(page, 'def fact(n):\n    if n <= 1:\n        return 1\n    return n * fact(n - 1)\nr = fact(3)\nprint(r)\n');
+    const fs = await allSteps(page);
+    check(Math.max(...fs.map((s) => s.depth)) === 4, 'factorial: the call stack strip reaches 4 frames', fs.map((s) => s.depth));
+    const last = fs[fs.length - 1];
+    check(last.vars.r === '6' && fs.some((s) => /line 5 finishes/.test(s.head) && s.vars.r === '6'), 'factorial: "line 5 finishes" has r = 6', fs.map((s) => s.head));
+    check(fs.some((s) => s.returning.length > 0), 'factorial: a "returns" row shows in the strip', fs.map((s) => s.returning));
   } catch (e) {
     check(false, `no exception (${e.message})`, String(e.stack || e));
   } finally {

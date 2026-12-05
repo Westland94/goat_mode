@@ -24,7 +24,7 @@
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "stops with KeyError: 'ana'"
@@ -40,14 +40,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 3, 'ben': 2, 'cy': 1}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 3, 'ben': 2, 'cy': 1}"
@@ -56,7 +56,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'Ana': 1, 'ana': 1, 'ben': 1}"
@@ -65,7 +65,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'ana': 2, 'ben': 1}"
@@ -90,7 +90,7 @@
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "stops with KeyError: 'ana'"
@@ -106,14 +106,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 17, 'ben': 10, 'cy': 20}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 17, 'ben': 10, 'cy': 20}"
@@ -122,7 +122,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 7, 'ben': 7}"
@@ -131,7 +131,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 7, 'ben': 7}"
@@ -156,14 +156,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['mug'], 'ben': ['mug'], 'cy': ['pen']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['mug'], 'ben': ['mug'], 'cy': ['pen']}"
@@ -179,14 +179,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['pen', 'pad', 'mug'], 'ben': ['mug'], 'cy': ['pen']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['pen', 'pad', 'mug'], 'ben': ['mug'], 'cy': ['pen']}"
@@ -195,7 +195,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['pen', 'pen', 'pad'], 'ben': ['mug']}"
@@ -204,7 +204,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "{'ana': ['pen', 'pad'], 'ben': ['mug']}"
@@ -229,14 +229,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "2"
@@ -252,14 +252,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "10"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "10"
@@ -268,7 +268,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "4"
@@ -277,7 +277,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "4"
@@ -302,14 +302,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(3.4, 2)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(3.4, 2)"
@@ -325,14 +325,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(3, 2)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(3, 2)"
@@ -341,7 +341,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(3, 0)"
@@ -350,7 +350,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(3, 0)"
@@ -368,14 +368,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "OA"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "OA"
@@ -391,14 +391,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "GOA"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "GOA"
@@ -407,7 +407,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "GO"
@@ -416,7 +416,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "GO"
@@ -441,14 +441,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "['ana', 'ben']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -464,14 +464,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ANA', 'BEN']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ANA', 'BEN']"
@@ -480,7 +480,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ANA', 'BEN']"
@@ -489,7 +489,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ANA', 'BEN']"
@@ -507,14 +507,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
@@ -530,14 +530,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -546,7 +546,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -555,7 +555,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -573,14 +573,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['pass', 'pass', 'retry']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['pass', 'pass', 'retry']"
@@ -596,14 +596,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['top', 'pass', 'retry']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['top', 'pass', 'retry']"
@@ -612,7 +612,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['pass', 'top', 'pass']"
@@ -621,7 +621,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "['good', 'top', 'pass']"
@@ -646,14 +646,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[1, 2, 3, 4]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[1, 2, 3, 4]"
@@ -669,14 +669,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[1, 2, 3, 4, 5]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[1, 2, 3, 4, 5]"
@@ -685,7 +685,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[1]"
@@ -694,7 +694,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[1]"
@@ -712,14 +712,14 @@
    },
    {
     "id": "P2",
-    "iteration": 999,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with StepLimit: Stopped after 2000 steps — the loop never ended."
    },
    {
     "id": "_end",
-    "iteration": 999,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with StepLimit: Stopped after 2000 steps — the loop never ended."
@@ -735,14 +735,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "12"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "12"
@@ -751,7 +751,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "12"
@@ -760,7 +760,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "12"
@@ -778,14 +778,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "di"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "di"
@@ -801,14 +801,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "cy"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "cy"
@@ -817,7 +817,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "c"
@@ -826,7 +826,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "c"
@@ -851,14 +851,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "42"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "42"
@@ -874,14 +874,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "87"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "87"
@@ -890,7 +890,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "9"
@@ -899,7 +899,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "9"
@@ -924,7 +924,7 @@
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "stops with TypeError: '>' not supported between instances of 'str' and 'int'"
@@ -940,14 +940,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'cy']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'cy']"
@@ -956,7 +956,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
@@ -965,7 +965,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
@@ -983,14 +983,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "5"
@@ -1006,14 +1006,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "3"
@@ -1022,7 +1022,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "1"
@@ -1031,7 +1031,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "1"
@@ -1056,14 +1056,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "('ben', 'ben')"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "('ben', 'ben')"
@@ -1079,14 +1079,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('ben', 'ana')"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('ben', 'ana')"
@@ -1095,7 +1095,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('Ana', 'ana')"
@@ -1104,7 +1104,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('Ana', 'ana')"
@@ -1136,7 +1136,7 @@
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "17\nstops with TypeError: unsupported operand type(s) for //: 'NoneType' and 'int'"
@@ -1152,14 +1152,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "(17, 18)"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "(17, 18)"
@@ -1168,7 +1168,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "(0, 0)"
@@ -1177,7 +1177,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "(0, 0)"
@@ -1202,14 +1202,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[['pen', 'mug'], ['pen', 'mug']]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[['pen', 'mug'], ['pen', 'mug']]"
@@ -1225,14 +1225,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['pen'], ['mug']]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['pen'], ['mug']]"
@@ -1241,7 +1241,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['a'], ['a']]"
@@ -1250,7 +1250,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['a'], ['a']]"
@@ -1268,14 +1268,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[2, 6]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[2, 6]"
@@ -1291,14 +1291,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[4, 8]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[4, 8]"
@@ -1307,7 +1307,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[]"
@@ -1316,7 +1316,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[]"
@@ -1334,14 +1334,14 @@
    },
    {
     "id": "P2",
-    "iteration": 2,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with IndexError: list index out of range"
    },
    {
     "id": "_end",
-    "iteration": 2,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with IndexError: list index out of range"
@@ -1357,14 +1357,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('ana', 12), ('ben', 15)]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('ana', 12), ('ben', 15)]"
@@ -1373,7 +1373,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('ana', 12), ('ben', 15)]"
@@ -1382,7 +1382,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('ana', 12), ('ben', 15)]"
@@ -1400,14 +1400,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 'ben', 'ben': 'ben'}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 'ben', 'ben': 'ben'}"
@@ -1423,14 +1423,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 12, 'ben': 3}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 12, 'ben': 3}"
@@ -1439,7 +1439,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'cy': 9}"
@@ -1448,7 +1448,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'cy': 9}"
@@ -1473,14 +1473,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "(3, 3)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "(3, 3)"
@@ -1496,14 +1496,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(3, 0)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(3, 0)"
@@ -1512,7 +1512,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(1, 0)"
@@ -1521,7 +1521,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(1, 0)"
@@ -1539,7 +1539,7 @@
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "stops with KeyError: 'sam'"
@@ -1555,14 +1555,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sam': 7, 'jo': 6}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sam': 7, 'jo': 6}"
@@ -1571,7 +1571,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'al': 5}"
@@ -1580,7 +1580,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'al': 5}"
@@ -1598,14 +1598,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sci-fi': ['Foundation'], 'classic': ['Emma']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sci-fi': ['Foundation'], 'classic': ['Emma']}"
@@ -1621,14 +1621,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sci-fi': ['Dune', 'Foundation'], 'classic': ['Emma']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sci-fi': ['Dune', 'Foundation'], 'classic': ['Emma']}"
@@ -1637,7 +1637,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sci-fi': ['Dune', 'Emma']}"
@@ -1646,7 +1646,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sci-fi': ['Dune', 'Emma']}"
@@ -1664,14 +1664,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "GO"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "GO"
@@ -1687,14 +1687,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "AT"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "AT"
@@ -1703,7 +1703,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "OL"
@@ -1712,7 +1712,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "OL"
@@ -1737,14 +1737,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "87"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "87"
@@ -1760,14 +1760,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "42"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "42"
@@ -1776,7 +1776,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "1"
@@ -1785,7 +1785,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "1"
@@ -1810,14 +1810,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[2, 4, 6, 8]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[2, 4, 6, 8]"
@@ -1833,14 +1833,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[2, 4, 6, 8, 10]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[2, 4, 6, 8, 10]"
@@ -1849,7 +1849,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[2]"
@@ -1858,7 +1858,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[2]"
@@ -1883,14 +1883,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "5"
@@ -1906,14 +1906,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "6"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "6"
@@ -1922,7 +1922,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "3"
@@ -1931,7 +1931,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "3"
@@ -1949,7 +1949,7 @@
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "Hi, ana!\nNone"
@@ -1965,14 +1965,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "Hi, ana!"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "Hi, ana!"
@@ -1981,7 +1981,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "Hi, !"
@@ -1990,7 +1990,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "Hi, !"
@@ -2008,14 +2008,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[5, 5, 9]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[5, 5, 9]"
@@ -2031,14 +2031,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[0, 5, 9]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[0, 5, 9]"
@@ -2047,7 +2047,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[0, 5, 9]"
@@ -2056,7 +2056,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[0, 5, 9]"
@@ -2067,7 +2067,7 @@
   "block:B1": [
    {
     "id": "B1a",
-    "iteration": "after",
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "4\n7\n1"
@@ -2083,7 +2083,7 @@
    },
    {
     "id": "B2b",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{4: 0, 1: 1, 7: 2}"
@@ -2092,7 +2092,7 @@
   "block:B3": [
    {
     "id": "B3a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
@@ -2101,7 +2101,7 @@
   "block:B4": [
    {
     "id": "B4a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False True\n1"
@@ -2124,14 +2124,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(0, 0)"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(0, 0)"
@@ -2147,14 +2147,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(1, 2)"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(1, 2)"
@@ -2163,7 +2163,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(1, 2)"
@@ -2172,7 +2172,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(1, 2)"
@@ -2183,7 +2183,7 @@
   "block:B1": [
    {
     "id": "B1a",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
@@ -2192,7 +2192,7 @@
   "block:B2": [
    {
     "id": "B2a",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "2"
@@ -2201,7 +2201,7 @@
   "block:B3": [
    {
     "id": "B3a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "True False"
@@ -2210,7 +2210,7 @@
   "block:B4": [
    {
     "id": "B4a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "True"
@@ -2219,14 +2219,14 @@
   "draft": [
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "False"
@@ -2242,14 +2242,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
@@ -2258,7 +2258,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
@@ -2267,7 +2267,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
@@ -2285,7 +2285,7 @@
    },
    {
     "id": "B1b",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'a': 2, 'b': 1}"
@@ -2294,7 +2294,7 @@
   "block:B2": [
    {
     "id": "B2a",
-    "iteration": 2,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "8"
@@ -2303,7 +2303,7 @@
   "block:B3": [
    {
     "id": "B3a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "3 True"
@@ -2312,7 +2312,7 @@
   "block:B4": [
    {
     "id": "B4a",
-    "iteration": 1,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "a"
@@ -2321,14 +2321,14 @@
   "draft": [
    {
     "id": "P2",
-    "iteration": 1,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "s"
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "s"
@@ -2344,14 +2344,14 @@
    },
    {
     "id": "P4",
-    "iteration": 2,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "w"
    },
    {
     "id": "_end",
-    "iteration": 2,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "w"
@@ -2360,7 +2360,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 2,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "a"
@@ -2369,7 +2369,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 2,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "a"
@@ -2387,7 +2387,7 @@
    },
    {
     "id": "B1b",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'a': 2, 'b': 1}"
@@ -2396,7 +2396,7 @@
   "block:B2": [
    {
     "id": "B2a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "{'a': 1}"
@@ -2405,7 +2405,7 @@
   "block:B3": [
    {
     "id": "B3a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "True True"
@@ -2414,7 +2414,7 @@
   "block:B4": [
    {
     "id": "B4a",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "True False"
@@ -2423,14 +2423,14 @@
   "draft": [
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "True"
@@ -2446,14 +2446,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "False"
@@ -2462,7 +2462,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "False"
@@ -2471,7 +2471,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "False"
@@ -2482,7 +2482,7 @@
   "block:B1": [
    {
     "id": "B1a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "tar rat"
@@ -2491,7 +2491,7 @@
   "block:B2": [
    {
     "id": "B2a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "['a', 'r', 't']"
@@ -2500,7 +2500,7 @@
   "block:B3": [
    {
     "id": "B3a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "True False"
@@ -2509,7 +2509,7 @@
   "block:B4": [
    {
     "id": "B4a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "True False"
@@ -2518,14 +2518,14 @@
   "draft": [
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "True"
@@ -2541,14 +2541,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False"
@@ -2557,7 +2557,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False"
@@ -2566,7 +2566,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False"
@@ -2584,7 +2584,7 @@
    },
    {
     "id": "B1b",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'x': ['tea', 'tan']}"
@@ -2593,7 +2593,7 @@
   "block:B2": [
    {
     "id": "B2a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "['a', 'e', 't']"
@@ -2602,7 +2602,7 @@
   "block:B3": [
    {
     "id": "B3a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "aet"
@@ -2611,7 +2611,7 @@
   "block:B4": [
    {
     "id": "B4a",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "t aet\na aet"
@@ -2620,14 +2620,14 @@
   "draft": [
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'e': ['eat'], 't': ['tea', 'tan'], 'a': ['ate'], 'n': ['nat'], 'b': ['bat']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'e': ['eat'], 't': ['tea', 'tan'], 'a': ['ate'], 'n': ['nat'], 'b': ['bat']}"
@@ -2643,14 +2643,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'aet': ['eat', 'tea', 'ate'], 'ant': ['tan', 'nat'], 'abt': ['bat']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'aet': ['eat', 'tea', 'ate'], 'ant': ['tan', 'nat'], 'abt': ['bat']}"
@@ -2659,7 +2659,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'eilnst': ['listen', 'silent', 'enlist'], 'ehllo': ['hello']}"
@@ -2668,7 +2668,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'eilnst': ['listen', 'silent', 'enlist'], 'ehllo': ['hello']}"
@@ -2686,7 +2686,7 @@
    },
    {
     "id": "B1b",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{5: 2, 7: 1}"
@@ -2695,7 +2695,7 @@
   "block:B2": [
    {
     "id": "B2a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "9"
@@ -2704,7 +2704,7 @@
   "block:B3": [
    {
     "id": "B3a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "ccc"
@@ -2713,7 +2713,7 @@
   "block:B4": [
    {
     "id": "B4a",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "3 2"
@@ -2722,14 +2722,14 @@
   "draft": [
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "3"
@@ -2745,14 +2745,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "2"
@@ -2761,7 +2761,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "4"
@@ -2770,7 +2770,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "4"
@@ -2795,14 +2795,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['h', 'e', 'l', 'l', 'o']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['h', 'e', 'l', 'l', 'o']"
@@ -2818,14 +2818,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['o', 'l', 'l', 'e', 'h']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['o', 'l', 'l', 'e', 'h']"
@@ -2834,7 +2834,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['d', 'r', 'o', 'w']"
@@ -2843,7 +2843,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['d', 'r', 'o', 'w']"
@@ -2868,14 +2868,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "False"
@@ -2891,14 +2891,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
@@ -2907,7 +2907,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
@@ -2916,7 +2916,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
@@ -2941,14 +2941,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[0, 1, 3, 12]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[0, 1, 3, 12]"
@@ -2964,14 +2964,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "[1, 3, 12, 0, 0]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "[1, 3, 12, 0, 0]"
@@ -2980,7 +2980,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "[5, 0, 0, 0]"
@@ -2989,7 +2989,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "[5, 0, 0, 0]"
@@ -3007,14 +3007,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[16, 1, 0, 9, 100]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[16, 1, 0, 9, 100]"
@@ -3030,14 +3030,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[0, 1, 9, 16, 100]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[0, 1, 9, 16, 100]"
@@ -3046,7 +3046,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[4, 9, 9, 49, 121]"
@@ -3055,7 +3055,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[4, 9, 9, 49, 121]"
@@ -3080,14 +3080,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "0"
@@ -3103,14 +3103,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "5"
@@ -3119,7 +3119,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "4"
@@ -3128,7 +3128,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "4"
@@ -3146,14 +3146,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[1, 2, 10]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[1, 2, 10]"
@@ -3169,14 +3169,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[1, 3, 0]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[1, 3, 0]"
@@ -3185,7 +3185,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[2, 0, 0]"
@@ -3194,7 +3194,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[2, 0, 0]"
@@ -3219,14 +3219,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "14"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "14"
@@ -3242,14 +3242,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "9"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "9"
@@ -3258,7 +3258,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "9"
@@ -3267,7 +3267,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "9"
@@ -3292,14 +3292,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
@@ -3315,14 +3315,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "-1"
@@ -3331,7 +3331,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "-2"
@@ -3340,7 +3340,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "-2"
@@ -3365,14 +3365,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "-1"
@@ -3388,14 +3388,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "5"
@@ -3404,7 +3404,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "4"
@@ -3413,7 +3413,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "4"
@@ -3438,14 +3438,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "1"
@@ -3461,14 +3461,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "2"
@@ -3477,7 +3477,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "1"
@@ -3486,7 +3486,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "1"
@@ -3511,14 +3511,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
@@ -3534,14 +3534,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "False"
@@ -3550,7 +3550,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "False"
@@ -3559,7 +3559,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "False"
@@ -3584,14 +3584,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
@@ -3607,14 +3607,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "120"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "120"
@@ -3623,7 +3623,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
@@ -3632,7 +3632,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
@@ -3657,14 +3657,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "5"
@@ -3680,14 +3680,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "15"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "15"
@@ -3696,7 +3696,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "10"
@@ -3705,7 +3705,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "10"
@@ -3730,14 +3730,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
@@ -3753,14 +3753,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "8"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "8"
@@ -3769,7 +3769,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "13"
@@ -3778,7 +3778,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "13"
@@ -3803,14 +3803,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "16"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "16"
@@ -3826,14 +3826,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "8"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "8"
@@ -3842,7 +3842,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "13"
@@ -3851,7 +3851,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "13"
@@ -3876,14 +3876,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "[1, 2, 3, 4, 5]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "[1, 2, 3, 4, 5]"
@@ -3899,14 +3899,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 13,
     "reached": true,
     "real": "[1, 2, 3, 4, 5, 6]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 13,
     "reached": true,
     "real": "[1, 2, 3, 4, 5, 6]"
@@ -3915,7 +3915,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 13,
     "reached": true,
     "real": "[1, 2, 3, 4, 5, 6]"
@@ -3924,7 +3924,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 13,
     "reached": true,
     "real": "[1, 2, 3, 4, 5, 6]"
@@ -3949,14 +3949,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "[3, 4, 5, 1, 2]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "[3, 4, 5, 1, 2]"
@@ -3972,14 +3972,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "[4, 5, 1, 2, 3]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "[4, 5, 1, 2, 3]"
@@ -3988,7 +3988,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "[30, 40, 50, 60, 10, 20]"
@@ -3997,7 +3997,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "[30, 40, 50, 60, 10, 20]"
@@ -4022,14 +4022,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "flow"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "flow"
@@ -4045,14 +4045,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "fl"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "fl"
@@ -4061,7 +4061,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "car"
@@ -4070,7 +4070,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "car"
@@ -4095,14 +4095,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
@@ -4118,14 +4118,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "4"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "4"
@@ -4134,7 +4134,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "3"
@@ -4143,7 +4143,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "3"
@@ -4168,7 +4168,7 @@
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "1\n2\nfizz\n4\nbuzz\nfizz\n7\n8\nfizz\nbuzz\n11\nfizz\n13\n14\nfizz"
@@ -4191,7 +4191,7 @@
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "1\n2\nfizz\n4\nbuzz\nfizz\n7\n8\nfizz\nbuzz\n11\nfizz\n13\n14\nfizzbuzz"
@@ -4200,7 +4200,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "1\n2\nfizz\n4\nbuzz\nfizz\n7\n8\nfizz\nbuzz\n11\nfizz\n13\n14\nfizzbuzz\n16\n17\nfizz\n19\nbuzz\nfizz\n22\n23\nfizz\nbuzz\n26\nfizz\n28\n29\nfizzbuzz"
@@ -4209,7 +4209,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "1\n2\nfizz\n4\nbuzz\nfizz\n7\n8\nfizz\nbuzz\n11\nfizz\n13\n14\nfizzbuzz\n16\n17\nfizz\n19\nbuzz\nfizz\n22\n23\nfizz\nbuzz\n26\nfizz\n28\n29\nfizzbuzz"
@@ -4234,14 +4234,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "1"
@@ -4257,14 +4257,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "11"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "11"
@@ -4273,7 +4273,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "10"
@@ -4282,7 +4282,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "10"
@@ -4307,14 +4307,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(5.75, 3)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(5.75, 3)"
@@ -4330,14 +4330,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(5, 3)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(5, 3)"
@@ -4346,7 +4346,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(2, 2)"
@@ -4355,7 +4355,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(2, 2)"
@@ -4380,14 +4380,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "[' ana ', 'ben ']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "[' ana ', 'ben ']"
@@ -4403,14 +4403,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -4419,7 +4419,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -4428,7 +4428,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -4446,14 +4446,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
@@ -4469,14 +4469,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -4485,7 +4485,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -4494,7 +4494,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben']"
@@ -4512,14 +4512,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "cy"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "cy"
@@ -4535,14 +4535,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "ben"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "ben"
@@ -4551,7 +4551,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "b"
@@ -4560,7 +4560,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "b"
@@ -4578,14 +4578,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "5"
@@ -4601,14 +4601,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "3"
@@ -4617,7 +4617,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "1"
@@ -4626,7 +4626,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "1"
@@ -4651,14 +4651,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "('blue', 'blue')"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "('blue', 'blue')"
@@ -4674,14 +4674,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('blue', 'red')"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('blue', 'red')"
@@ -4690,7 +4690,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('y', 'x')"
@@ -4699,7 +4699,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('y', 'x')"
@@ -4724,14 +4724,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[['pepperoni', 'mushroom'], ['pepperoni', 'mushroom']]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[['pepperoni', 'mushroom'], ['pepperoni', 'mushroom']]"
@@ -4747,14 +4747,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['pepperoni'], ['mushroom']]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['pepperoni'], ['mushroom']]"
@@ -4763,7 +4763,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['olive']]"
@@ -4772,7 +4772,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['olive']]"
@@ -4790,14 +4790,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[14, 17]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[14, 17]"
@@ -4813,14 +4813,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[13, 16]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[13, 16]"
@@ -4829,7 +4829,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[]"
@@ -4838,7 +4838,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[]"
@@ -4856,14 +4856,14 @@
    },
    {
     "id": "P2",
-    "iteration": 2,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with IndexError: list index out of range"
    },
    {
     "id": "_end",
-    "iteration": 2,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with IndexError: list index out of range"
@@ -4879,14 +4879,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('soup', 5), ('salad', 8)]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('soup', 5), ('salad', 8)]"
@@ -4895,7 +4895,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('soup', 5), ('salad', 8)]"
@@ -4904,7 +4904,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('soup', 5), ('salad', 8)]"
@@ -4922,14 +4922,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'a': 'b', 'b': 'b'}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'a': 'b', 'b': 'b'}"
@@ -4945,14 +4945,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'a': 9, 'b': 7}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'a': 9, 'b': 7}"
@@ -4961,7 +4961,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'z': 6}"
@@ -4970,7 +4970,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'z': 6}"
@@ -4995,7 +4995,7 @@
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "stops with TypeError: '>' not supported between instances of 'str' and 'int'"
@@ -5011,14 +5011,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'cy']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'cy']"
@@ -5027,7 +5027,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
@@ -5036,7 +5036,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
@@ -5061,14 +5061,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "(4, 4)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "(4, 4)"
@@ -5084,14 +5084,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(4, 0)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(4, 0)"
@@ -5100,7 +5100,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(1, 0)"
@@ -5109,7 +5109,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(1, 0)"
@@ -5134,14 +5134,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "2"
@@ -5157,14 +5157,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "12"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "12"
@@ -5173,7 +5173,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "10"
@@ -5182,7 +5182,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "10"
@@ -5207,14 +5207,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(7.75, 3)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(7.75, 3)"
@@ -5230,14 +5230,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(7, 3)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(7, 3)"
@@ -5246,7 +5246,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(4, 0)"
@@ -5255,7 +5255,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "(4, 0)"
@@ -5280,14 +5280,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "['the hobbit', 'dune']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "['the hobbit', 'dune']"
@@ -5303,14 +5303,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['The Hobbit', 'Dune']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['The Hobbit', 'Dune']"
@@ -5319,7 +5319,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['The Hobbit']"
@@ -5328,7 +5328,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['The Hobbit']"
@@ -5346,14 +5346,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['di']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['di']"
@@ -5369,14 +5369,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben', 'di']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['ana', 'ben', 'di']"
@@ -5385,7 +5385,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['al']"
@@ -5394,7 +5394,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['al']"
@@ -5412,14 +5412,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "ev"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "ev"
@@ -5435,14 +5435,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "di"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "di"
@@ -5451,7 +5451,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "z"
@@ -5460,7 +5460,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "z"
@@ -5485,7 +5485,7 @@
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "stops with TypeError: '>' not supported between instances of 'str' and 'int'"
@@ -5501,14 +5501,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['bolts', 'screws']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['bolts', 'screws']"
@@ -5517,7 +5517,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
@@ -5526,7 +5526,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[]"
@@ -5544,14 +5544,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "5"
@@ -5567,14 +5567,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "3"
@@ -5583,7 +5583,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "1"
@@ -5592,7 +5592,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "1"
@@ -5617,14 +5617,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "('cactus', 'cactus')"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "('cactus', 'cactus')"
@@ -5640,14 +5640,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('cactus', 'fern')"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "('cactus', 'fern')"
@@ -5656,7 +5656,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "(9, 5)"
@@ -5665,7 +5665,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "(9, 5)"
@@ -5690,14 +5690,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[['red', 'blue'], ['red', 'blue']]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[['red', 'blue'], ['red', 'blue']]"
@@ -5713,14 +5713,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['red'], ['blue']]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['red'], ['blue']]"
@@ -5729,7 +5729,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['green']]"
@@ -5738,7 +5738,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[['green']]"
@@ -5756,14 +5756,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[10, 20]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[10, 20]"
@@ -5779,14 +5779,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[5, 15]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[5, 15]"
@@ -5795,7 +5795,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[]"
@@ -5804,7 +5804,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[]"
@@ -5822,14 +5822,14 @@
    },
    {
     "id": "P2",
-    "iteration": 2,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with IndexError: list index out of range"
    },
    {
     "id": "_end",
-    "iteration": 2,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with IndexError: list index out of range"
@@ -5845,14 +5845,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('dune', 12), ('hobbit', 9)]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('dune', 12), ('hobbit', 9)]"
@@ -5861,7 +5861,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('dune', 12), ('hobbit', 9)]"
@@ -5870,7 +5870,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "[('dune', 12), ('hobbit', 9)]"
@@ -5888,14 +5888,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sun': 'sun', 'shade': 'sun'}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sun': 'sun', 'shade': 'sun'}"
@@ -5911,14 +5911,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sun': 9, 'shade': 6}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'sun': 9, 'shade': 6}"
@@ -5927,7 +5927,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'cy': 7}"
@@ -5936,7 +5936,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'cy': 7}"
@@ -5961,14 +5961,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "(5, 5)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "(5, 5)"
@@ -5984,14 +5984,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(5, 0)"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(5, 0)"
@@ -6000,7 +6000,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(0, 0)"
@@ -6009,7 +6009,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "(0, 0)"
@@ -6027,14 +6027,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "OA"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "OA"
@@ -6050,14 +6050,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "OAT"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "OAT"
@@ -6066,7 +6066,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "INK"
@@ -6075,7 +6075,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "INK"
@@ -6093,14 +6093,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['medium', 'medium', 'small']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['medium', 'medium', 'small']"
@@ -6116,14 +6116,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['large', 'medium', 'small']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['large', 'medium', 'small']"
@@ -6132,7 +6132,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['large', 'large', 'medium']"
@@ -6141,7 +6141,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "['huge', 'large', 'medium']"
@@ -6166,14 +6166,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[5, 4, 3, 2]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[5, 4, 3, 2]"
@@ -6189,14 +6189,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[5, 4, 3, 2, 1]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[5, 4, 3, 2, 1]"
@@ -6205,7 +6205,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[1]"
@@ -6214,7 +6214,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[1]"
@@ -6232,14 +6232,14 @@
    },
    {
     "id": "P2",
-    "iteration": 999,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with StepLimit: Stopped after 2000 steps — the loop never ended."
    },
    {
     "id": "_end",
-    "iteration": 999,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with StepLimit: Stopped after 2000 steps — the loop never ended."
@@ -6255,14 +6255,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "20"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "20"
@@ -6271,7 +6271,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "5"
@@ -6280,7 +6280,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "5"
@@ -6298,14 +6298,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "87"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "87"
@@ -6321,14 +6321,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "65"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "65"
@@ -6337,7 +6337,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "3"
@@ -6346,7 +6346,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "3"
@@ -6371,7 +6371,7 @@
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "stops with KeyError: 'ana'"
@@ -6387,14 +6387,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 4, 'ben': 2, 'cy': 4}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 4, 'ben': 2, 'cy': 4}"
@@ -6403,7 +6403,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 0}"
@@ -6412,7 +6412,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': 0}"
@@ -6437,14 +6437,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['gold'], 'ben': ['red']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['gold'], 'ben': ['red']}"
@@ -6460,14 +6460,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['blue', 'gold'], 'ben': ['red']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['blue', 'gold'], 'ben': ['red']}"
@@ -6476,7 +6476,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['blue', 'blue']}"
@@ -6485,7 +6485,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "{'ana': ['blue', 'blue']}"
@@ -6503,7 +6503,7 @@
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "16\nstops with TypeError: unsupported operand type(s) for +: 'NoneType' and 'int'"
@@ -6519,14 +6519,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "19"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "19"
@@ -6535,7 +6535,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "3"
@@ -6544,7 +6544,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "3"
@@ -6569,14 +6569,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(0, 0)"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(0, 0)"
@@ -6592,14 +6592,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(2, 3)"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(2, 3)"
@@ -6608,7 +6608,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(0, 1)"
@@ -6617,7 +6617,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "(0, 1)"
@@ -6635,14 +6635,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "False"
@@ -6658,14 +6658,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
@@ -6674,7 +6674,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
@@ -6683,7 +6683,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
@@ -6701,14 +6701,14 @@
    },
    {
     "id": "P2",
-    "iteration": 1,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "p"
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "p"
@@ -6724,14 +6724,14 @@
    },
    {
     "id": "P4",
-    "iteration": 6,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "r"
    },
    {
     "id": "_end",
-    "iteration": 6,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "r"
@@ -6740,7 +6740,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 3,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "v"
@@ -6749,7 +6749,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 3,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "v"
@@ -6767,14 +6767,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "True"
@@ -6790,14 +6790,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "False"
@@ -6806,7 +6806,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "False"
@@ -6815,7 +6815,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "False"
@@ -6833,14 +6833,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "True"
@@ -6856,14 +6856,14 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False"
@@ -6872,7 +6872,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False"
@@ -6881,7 +6881,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "False"
@@ -6906,14 +6906,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'s': ['stop', 'spot'], 'p': ['pots'], 'c': ['cat'], 't': ['tops'], 'a': ['act']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'s': ['stop', 'spot'], 'p': ['pots'], 'c': ['cat'], 't': ['tops'], 'a': ['act']}"
@@ -6929,14 +6929,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'opst': ['stop', 'pots', 'tops', 'spot'], 'act': ['cat', 'act']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'opst': ['stop', 'pots', 'tops', 'spot'], 'act': ['cat', 'act']}"
@@ -6945,7 +6945,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'eilv': ['evil', 'vile', 'live', 'veil'], 'act': ['cat']}"
@@ -6954,7 +6954,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "{'eilv': ['evil', 'vile', 'live', 'veil'], 'act': ['cat']}"
@@ -6979,14 +6979,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "5"
@@ -7002,14 +7002,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "1"
@@ -7018,7 +7018,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "3"
@@ -7027,7 +7027,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "3"
@@ -7052,14 +7052,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['a', 'b', 'c', 'd', 'e']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['a', 'b', 'c', 'd', 'e']"
@@ -7075,14 +7075,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['e', 'd', 'c', 'b', 'a']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['e', 'd', 'c', 'b', 'a']"
@@ -7091,7 +7091,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['s', 'r', 'q', 'p']"
@@ -7100,7 +7100,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['s', 'r', 'q', 'p']"
@@ -7125,14 +7125,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "False"
@@ -7148,14 +7148,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
@@ -7164,7 +7164,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
@@ -7173,7 +7173,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "True"
@@ -7198,14 +7198,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['', 'ana', 'ben', 'cy']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "['', 'ana', 'ben', 'cy']"
@@ -7221,14 +7221,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "['ana', 'ben', 'cy', '', '']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "['ana', 'ben', 'cy', '', '']"
@@ -7237,7 +7237,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "['zo', '', '', '']"
@@ -7246,7 +7246,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "['zo', '', '', '']"
@@ -7264,14 +7264,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[49, 4, 1, 16, 81]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "[49, 4, 1, 16, 81]"
@@ -7294,14 +7294,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[1, 4, 16, 49, 81]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[1, 4, 16, 49, 81]"
@@ -7310,7 +7310,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[0, 1, 4, 25, 64]"
@@ -7319,7 +7319,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[0, 1, 4, 25, 64]"
@@ -7344,14 +7344,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "0"
@@ -7367,14 +7367,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "7"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "7"
@@ -7383,7 +7383,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "6"
@@ -7392,7 +7392,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "6"
@@ -7410,14 +7410,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[2, 9, 10]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[2, 9, 10]"
@@ -7440,14 +7440,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[3, 0, 0]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[3, 0, 0]"
@@ -7456,7 +7456,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[4, 0, 0]"
@@ -7465,7 +7465,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "[4, 0, 0]"
@@ -7490,14 +7490,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "16"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "16"
@@ -7513,14 +7513,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "10"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "10"
@@ -7529,7 +7529,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "12"
@@ -7538,7 +7538,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "12"
@@ -7563,14 +7563,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
@@ -7586,14 +7586,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "-1"
@@ -7602,7 +7602,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "-2"
@@ -7611,7 +7611,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "-2"
@@ -7636,14 +7636,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "-1"
@@ -7659,14 +7659,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "5"
@@ -7675,7 +7675,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "4"
@@ -7684,7 +7684,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "4"
@@ -7709,14 +7709,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "1"
@@ -7732,14 +7732,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "2"
@@ -7748,7 +7748,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "1"
@@ -7757,7 +7757,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "1"
@@ -7782,14 +7782,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "True"
@@ -7805,14 +7805,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "False"
@@ -7821,7 +7821,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "False"
@@ -7830,7 +7830,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "False"
@@ -7855,14 +7855,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
@@ -7878,14 +7878,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "720"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "720"
@@ -7894,7 +7894,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "5040"
@@ -7903,7 +7903,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "5040"
@@ -7928,14 +7928,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "7"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "7"
@@ -7951,14 +7951,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "28"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "28"
@@ -7967,7 +7967,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "21"
@@ -7976,7 +7976,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "21"
@@ -8001,14 +8001,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
@@ -8024,14 +8024,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "13"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "13"
@@ -8040,7 +8040,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "21"
@@ -8049,7 +8049,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "21"
@@ -8074,14 +8074,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "32"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "32"
@@ -8097,14 +8097,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "13"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "13"
@@ -8113,7 +8113,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "21"
@@ -8122,7 +8122,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "21"
@@ -8147,14 +8147,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "[1, 2, 4, 5, 7]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "[1, 2, 4, 5, 7]"
@@ -8170,14 +8170,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 13,
     "reached": true,
     "real": "[1, 2, 4, 5, 7, 9]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 13,
     "reached": true,
     "real": "[1, 2, 4, 5, 7, 9]"
@@ -8186,7 +8186,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 13,
     "reached": true,
     "real": "[2, 3, 5, 6, 7, 8]"
@@ -8195,7 +8195,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 13,
     "reached": true,
     "real": "[2, 3, 5, 6, 7, 8]"
@@ -8220,14 +8220,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "['c', 'd', 'e', 'f', 'a', 'b']"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "['c', 'd', 'e', 'f', 'a', 'b']"
@@ -8243,14 +8243,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "['e', 'f', 'a', 'b', 'c', 'd']"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "['e', 'f', 'a', 'b', 'c', 'd']"
@@ -8259,7 +8259,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "[30, 40, 50, 60, 10, 20]"
@@ -8268,7 +8268,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "[30, 40, 50, 60, 10, 20]"
@@ -8293,14 +8293,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "suns"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "suns"
@@ -8316,14 +8316,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "su"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "su"
@@ -8332,7 +8332,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "can"
@@ -8341,7 +8341,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "can"
@@ -8366,14 +8366,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "0"
@@ -8389,14 +8389,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "4"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "4"
@@ -8405,7 +8405,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "3"
@@ -8414,7 +8414,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 8,
     "reached": true,
     "real": "3"
@@ -8439,7 +8439,7 @@
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "1\n2\nfizz\n4\n5\nfizz\nbuzz\n8\nfizz\n10\n11\nfizz\n13\nbuzz\nfizz\n16\n17\nfizz\n19\n20\nfizz"
@@ -8462,7 +8462,7 @@
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "1\n2\nfizz\n4\n5\nfizz\nbuzz\n8\nfizz\n10\n11\nfizz\n13\nbuzz\nfizz\n16\n17\nfizz\n19\n20\nfizzbuzz"
@@ -8471,7 +8471,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "1\n2\nfizz\n4\n5\nfizz\nbuzz\n8\nfizz\n10\n11\nfizz\n13\nbuzz\nfizz\n16\n17\nfizz\n19\n20\nfizzbuzz\n22\n23\nfizz\n25\n26\nfizz\nbuzz\n29\nfizz\n31\n32\nfizz\n34\nbuzz\nfizz\n37\n38\nfizz\n40\n41\nfizzbuzz"
@@ -8480,7 +8480,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 1,
     "reached": true,
     "real": "1\n2\nfizz\n4\n5\nfizz\nbuzz\n8\nfizz\n10\n11\nfizz\n13\nbuzz\nfizz\n16\n17\nfizz\n19\n20\nfizzbuzz\n22\n23\nfizz\n25\n26\nfizz\nbuzz\n29\nfizz\n31\n32\nfizz\n34\nbuzz\nfizz\n37\n38\nfizz\n40\n41\nfizzbuzz"
@@ -8505,14 +8505,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "31"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "31"
@@ -8528,14 +8528,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "20"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "20"
@@ -8544,7 +8544,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "8"
@@ -8553,7 +8553,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "8"
@@ -8578,14 +8578,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "None"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "None"
@@ -8601,14 +8601,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "(3, 4)"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "(3, 4)"
@@ -8617,7 +8617,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "(1, 6)"
@@ -8626,7 +8626,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "(1, 6)"
@@ -8651,14 +8651,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "{'sun': 1, 'moon': 1, 'star': 1, 'sky': 1}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "{'sun': 1, 'moon': 1, 'star': 1, 'sky': 1}"
@@ -8674,14 +8674,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "{3: 2, 4: 2}"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "{3: 2, 4: 2}"
@@ -8690,7 +8690,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "{3: 1, 4: 2, 5: 1}"
@@ -8699,7 +8699,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "{3: 1, 4: 2, 5: 1}"
@@ -8724,14 +8724,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "-1"
@@ -8747,14 +8747,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "1"
@@ -8763,7 +8763,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "2"
@@ -8772,7 +8772,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 12,
     "reached": true,
     "real": "2"
@@ -8797,14 +8797,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "zoo"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "zoo"
@@ -8820,14 +8820,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "history"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "history"
@@ -8836,7 +8836,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "apple"
@@ -8845,7 +8845,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "apple"
@@ -8870,14 +8870,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "33"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "33"
@@ -8893,14 +8893,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "18"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "18"
@@ -8909,7 +8909,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "10"
@@ -8918,7 +8918,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "10"
@@ -8943,14 +8943,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[12, 45, 8]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[12, 45, 8]"
@@ -8966,14 +8966,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[45, 33, 21]"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[45, 33, 21]"
@@ -8982,7 +8982,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[50, 40, 30]"
@@ -8991,7 +8991,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "[50, 40, 30]"
@@ -9016,14 +9016,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "19"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "19"
@@ -9039,14 +9039,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "4"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "4"
@@ -9055,7 +9055,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "5"
@@ -9064,7 +9064,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "5"
@@ -9089,14 +9089,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "3"
@@ -9112,14 +9112,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
@@ -9128,7 +9128,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
@@ -9137,7 +9137,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "1"
@@ -9162,14 +9162,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "['ben', 'ben', 'cy']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 6,
     "reached": true,
     "real": "['ben', 'ben', 'cy']"
@@ -9185,14 +9185,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "['ben', 'cy']"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "['ben', 'cy']"
@@ -9201,7 +9201,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "['bo', 'cy']"
@@ -9210,7 +9210,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 3,
     "reached": true,
     "real": "['bo', 'cy']"
@@ -9235,14 +9235,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "3"
@@ -9258,14 +9258,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "5"
@@ -9274,7 +9274,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "6"
@@ -9283,7 +9283,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 10,
     "reached": true,
     "real": "6"
@@ -9308,14 +9308,14 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "['apple', 'banana', 'fig', 'kiwi']"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "['apple', 'banana', 'fig', 'kiwi']"
@@ -9331,14 +9331,14 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "['fig', 'kiwi', 'apple', 'banana']"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "['fig', 'kiwi', 'apple', 'banana']"
@@ -9347,7 +9347,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "['fig', 'pear', 'kiwi', 'watermelon']"
@@ -9356,7 +9356,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 2,
     "reached": true,
     "real": "['fig', 'pear', 'kiwi', 'watermelon']"
@@ -9381,14 +9381,14 @@
    },
    {
     "id": "P3",
-    "iteration": 1,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with StepLimit: Stopped after 2000 steps — the loop never ended."
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with StepLimit: Stopped after 2000 steps — the loop never ended."
@@ -9404,15 +9404,15 @@
    },
    {
     "id": "P5",
-    "iteration": 1,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    }
@@ -9420,8 +9420,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 1,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    }
@@ -9429,8 +9429,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    }
@@ -9454,15 +9454,15 @@
    },
    {
     "id": "P3",
-    "iteration": 1,
-    "line": 11,
+    "iteration": "end",
+    "line": 15,
     "reached": true,
     "real": "4"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 11,
+    "iteration": "end",
+    "line": 15,
     "reached": true,
     "real": "4"
    }
@@ -9477,15 +9477,15 @@
    },
    {
     "id": "P5",
-    "iteration": 5,
-    "line": 9,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": 5,
-    "line": 9,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "2"
    }
@@ -9493,8 +9493,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 5,
-    "line": 9,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "2"
    }
@@ -9502,8 +9502,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 5,
-    "line": 9,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "2"
    }
@@ -9527,15 +9527,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 12,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 12,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "2"
    }
@@ -9550,15 +9550,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 15,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "4"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 15,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "4"
    }
@@ -9566,8 +9566,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 15,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "4"
    }
@@ -9575,8 +9575,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 15,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "4"
    }
@@ -9600,15 +9600,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "{'depot': ['market'], 'market': ['cliff'], 'harbor': ['depot'], 'cliff': [], 'cove': ['light'], 'light': ['harbor']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "{'depot': ['market'], 'market': ['cliff'], 'harbor': ['depot'], 'cliff': [], 'cove': ['light'], 'light': ['harbor']}"
    }
@@ -9623,15 +9623,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "{'depot': ['market'], 'market': ['harbor', 'cliff'], 'harbor': ['depot'], 'cliff': [], 'cove': ['light'], 'light': ['harbor']}"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "{'depot': ['market'], 'market': ['harbor', 'cliff'], 'harbor': ['depot'], 'cliff': [], 'cove': ['light'], 'light': ['harbor']}"
    }
@@ -9639,8 +9639,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "{'market': ['harbor', 'cove'], 'harbor': ['light'], 'cove': ['light'], 'light': []}"
    }
@@ -9648,8 +9648,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "{'market': ['harbor', 'cove'], 'harbor': ['light'], 'cove': ['light'], 'light': []}"
    }
@@ -9673,14 +9673,14 @@
    },
    {
     "id": "P3",
-    "iteration": 1,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with StepLimit: Stopped after 2000 steps — the loop never ended."
    },
    {
     "id": "_end",
-    "iteration": 1,
+    "iteration": "end",
     "line": 4,
     "reached": true,
     "real": "stops with StepLimit: Stopped after 2000 steps — the loop never ended."
@@ -9696,15 +9696,15 @@
    },
    {
     "id": "P5",
-    "iteration": 1,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    }
@@ -9712,8 +9712,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 2,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    }
@@ -9721,8 +9721,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 2,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    }
@@ -9746,15 +9746,15 @@
    },
    {
     "id": "P3",
-    "iteration": 1,
-    "line": 11,
+    "iteration": "end",
+    "line": 15,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 11,
+    "iteration": "end",
+    "line": 15,
     "reached": true,
     "real": "3"
    }
@@ -9769,15 +9769,15 @@
    },
    {
     "id": "P5",
-    "iteration": 5,
-    "line": 9,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": 5,
-    "line": 9,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "2"
    }
@@ -9785,8 +9785,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 5,
-    "line": 9,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "2"
    }
@@ -9794,8 +9794,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 5,
-    "line": 9,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "2"
    }
@@ -9819,15 +9819,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 12,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 12,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "2"
    }
@@ -9842,15 +9842,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 15,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "4"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 15,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "4"
    }
@@ -9858,8 +9858,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 15,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "4"
    }
@@ -9867,8 +9867,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 15,
+    "iteration": "end",
+    "line": 17,
     "reached": true,
     "real": "4"
    }
@@ -9892,15 +9892,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "{'quay': ['marina'], 'marina': ['beacon'], 'channel': ['lighthouse'], 'beacon': ['lighthouse'], 'lighthouse': ['shoal'], 'shoal': []}"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "{'quay': ['marina'], 'marina': ['beacon'], 'channel': ['lighthouse'], 'beacon': ['lighthouse'], 'lighthouse': ['shoal'], 'shoal': []}"
    }
@@ -9915,15 +9915,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "{'quay': ['marina'], 'marina': ['channel', 'beacon'], 'channel': ['lighthouse'], 'beacon': ['lighthouse'], 'lighthouse': ['shoal'], 'shoal': []}"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "{'quay': ['marina'], 'marina': ['channel', 'beacon'], 'channel': ['lighthouse'], 'beacon': ['lighthouse'], 'lighthouse': ['shoal'], 'shoal': []}"
    }
@@ -9931,8 +9931,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "{'marina': ['channel', 'beacon'], 'channel': ['lighthouse'], 'beacon': ['shoal'], 'lighthouse': [], 'shoal': []}"
    }
@@ -9940,8 +9940,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "{'marina': ['channel', 'beacon'], 'channel': ['lighthouse'], 'beacon': ['shoal'], 'lighthouse': [], 'shoal': []}"
    }
@@ -9958,15 +9958,15 @@
    },
    {
     "id": "P2",
-    "iteration": 1,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "[0, 0]"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "[0, 0]"
    }
@@ -9988,15 +9988,15 @@
    },
    {
     "id": "P5",
-    "iteration": 3,
-    "line": 5,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[1, 2]"
    },
    {
     "id": "_end",
-    "iteration": 3,
-    "line": 5,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[1, 2]"
    }
@@ -10004,8 +10004,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[1, 3]"
    }
@@ -10013,8 +10013,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[1, 3]"
    }
@@ -10031,15 +10031,15 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "False"
    }
@@ -10061,15 +10061,15 @@
    },
    {
     "id": "P5",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "True"
    }
@@ -10077,8 +10077,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "True"
    }
@@ -10086,8 +10086,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "True"
    }
@@ -10104,15 +10104,15 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "True"
    }
@@ -10127,15 +10127,15 @@
    },
    {
     "id": "P4",
-    "iteration": 3,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": 3,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "False"
    }
@@ -10143,8 +10143,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 1,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "False"
    }
@@ -10152,8 +10152,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 9,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "False"
    }
@@ -10170,15 +10170,15 @@
    },
    {
     "id": "P2",
-    "iteration": 1,
-    "line": 6,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 6,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "False"
    }
@@ -10200,15 +10200,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 13,
+    "iteration": "end",
+    "line": 15,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 13,
+    "iteration": "end",
+    "line": 15,
     "reached": true,
     "real": "True"
    }
@@ -10216,8 +10216,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 13,
+    "iteration": "end",
+    "line": 15,
     "reached": true,
     "real": "True"
    }
@@ -10225,8 +10225,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 13,
+    "iteration": "end",
+    "line": 15,
     "reached": true,
     "real": "True"
    }
@@ -10250,15 +10250,15 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "6"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "6"
    }
@@ -10273,15 +10273,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "5"
    }
@@ -10289,8 +10289,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "5"
    }
@@ -10298,8 +10298,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "5"
    }
@@ -10323,15 +10323,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "True"
    }
@@ -10346,15 +10346,15 @@
    },
    {
     "id": "P5",
-    "iteration": 3,
-    "line": 8,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": 3,
-    "line": 8,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "False"
    }
@@ -10362,8 +10362,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 3,
-    "line": 8,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "False"
    }
@@ -10371,8 +10371,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 3,
-    "line": 8,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "False"
    }
@@ -10396,15 +10396,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "0"
    }
@@ -10419,15 +10419,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "-1"
    }
@@ -10435,8 +10435,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "-1"
    }
@@ -10444,8 +10444,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "-1"
    }
@@ -10469,15 +10469,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "16"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "16"
    }
@@ -10492,15 +10492,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "8"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "8"
    }
@@ -10508,8 +10508,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    }
@@ -10517,8 +10517,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    }
@@ -10542,15 +10542,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 11,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 11,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "-1"
    }
@@ -10565,15 +10565,15 @@
    },
    {
     "id": "P5",
-    "iteration": 3,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": 3,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "5"
    }
@@ -10581,8 +10581,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 3,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "1"
    }
@@ -10590,8 +10590,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 3,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "1"
    }
@@ -10608,15 +10608,15 @@
    },
    {
     "id": "P2",
-    "iteration": 1,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "3"
    }
@@ -10638,15 +10638,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "2"
    }
@@ -10654,8 +10654,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "1"
    }
@@ -10663,8 +10663,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "1"
    }
@@ -10688,14 +10688,14 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[0, 1]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[0, 1]"
@@ -10711,14 +10711,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[1, 0, 0]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[1, 0, 0]"
@@ -10727,7 +10727,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[1, 3, 12, 0, 0]"
@@ -10736,7 +10736,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 11,
     "reached": true,
     "real": "[1, 3, 12, 0, 0]"
@@ -10754,15 +10754,15 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "[1, 2, 10]"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "[1, 2, 10]"
    }
@@ -10784,15 +10784,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 12,
     "reached": true,
     "real": "[1, 3, 0]"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 12,
     "reached": true,
     "real": "[1, 3, 0]"
    }
@@ -10800,8 +10800,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 12,
     "reached": true,
     "real": "[1, 0, 0]"
    }
@@ -10809,8 +10809,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 12,
     "reached": true,
     "real": "[1, 0, 0]"
    }
@@ -10834,15 +10834,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "13"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "13"
    }
@@ -10857,15 +10857,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "8"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "8"
    }
@@ -10873,8 +10873,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "1"
    }
@@ -10882,8 +10882,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "1"
    }
@@ -10900,15 +10900,15 @@
    },
    {
     "id": "P2",
-    "iteration": 4,
-    "line": 4,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 4,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "3"
    }
@@ -10923,15 +10923,15 @@
    },
    {
     "id": "P4",
-    "iteration": 2,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": 2,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "2"
    }
@@ -10939,8 +10939,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 3,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "3"
    }
@@ -10948,8 +10948,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 3,
-    "line": 6,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "3"
    }
@@ -10966,14 +10966,14 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[1, 2, 3, 2, 5, 6]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 7,
     "reached": true,
     "real": "[1, 2, 3, 2, 5, 6]"
@@ -10996,14 +10996,14 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "[1, 2, 2, 3, 5, 6]"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "[1, 2, 2, 3, 5, 6]"
@@ -11012,7 +11012,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "[1, 1, 2, 3]"
@@ -11021,7 +11021,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 14,
     "reached": true,
     "real": "[1, 1, 2, 3]"
@@ -11046,15 +11046,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "3"
    }
@@ -11069,15 +11069,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "2"
    }
@@ -11085,8 +11085,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "5"
    }
@@ -11094,8 +11094,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "5"
    }
@@ -11119,15 +11119,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "1"
    }
@@ -11142,15 +11142,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "4"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "4"
    }
@@ -11158,8 +11158,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    }
@@ -11167,8 +11167,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    }
@@ -11185,15 +11185,15 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "1"
    }
@@ -11208,15 +11208,15 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "2"
    }
@@ -11224,8 +11224,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "2"
    }
@@ -11233,8 +11233,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "2"
    }
@@ -11258,15 +11258,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "flow"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "flow"
    }
@@ -11281,15 +11281,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "fl"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "fl"
    }
@@ -11297,8 +11297,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "ap"
    }
@@ -11306,8 +11306,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "ap"
    }
@@ -11331,15 +11331,15 @@
    },
    {
     "id": "P3",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "-1"
    }
@@ -11354,15 +11354,15 @@
    },
    {
     "id": "P5",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "2"
    }
@@ -11370,8 +11370,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "2"
    }
@@ -11379,8 +11379,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "2"
    }
@@ -11404,15 +11404,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "1"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "1"
    }
@@ -11427,15 +11427,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "2"
    }
@@ -11443,8 +11443,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "5"
    }
@@ -11452,8 +11452,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "5"
    }
@@ -11470,15 +11470,15 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "True"
    }
@@ -11493,15 +11493,15 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "False"
    }
@@ -11509,8 +11509,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "False"
    }
@@ -11518,8 +11518,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "False"
    }
@@ -11543,15 +11543,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "2216"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "2216"
    }
@@ -11566,15 +11566,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 12,
     "reached": true,
     "real": "1994"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 12,
     "reached": true,
     "real": "1994"
    }
@@ -11582,8 +11582,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 12,
     "reached": true,
     "real": "4"
    }
@@ -11591,8 +11591,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 10,
+    "iteration": "end",
+    "line": 12,
     "reached": true,
     "real": "4"
    }
@@ -11616,15 +11616,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "[[1], [1, 1], [1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1, 1]]"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "[[1], [1, 1], [1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 1, 1]]"
    }
@@ -11639,15 +11639,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1]]"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1]]"
    }
@@ -11655,8 +11655,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[[1], [1, 1], [1, 2, 1], [1, 3, 3, 1]]"
    }
@@ -11664,8 +11664,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[[1], [1, 1], [1, 2, 1], [1, 3, 3, 1]]"
    }
@@ -11689,15 +11689,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    }
@@ -11712,15 +11712,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "28"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "28"
    }
@@ -11728,8 +11728,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "53"
    }
@@ -11737,8 +11737,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "53"
    }
@@ -11762,15 +11762,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[['eat'], ['tea', 'tan'], ['ate'], ['nat'], ['bat']]"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[['eat'], ['tea', 'tan'], ['ate'], ['nat'], ['bat']]"
    }
@@ -11785,15 +11785,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[['eat', 'tea', 'ate'], ['tan', 'nat'], ['bat']]"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[['eat', 'tea', 'ate'], ['tan', 'nat'], ['bat']]"
    }
@@ -11801,8 +11801,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[['bat', 'tab'], ['cat']]"
    }
@@ -11810,8 +11810,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "[['bat', 'tab'], ['cat']]"
    }
@@ -11828,15 +11828,15 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "False"
    }
@@ -11858,15 +11858,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "True"
    }
@@ -11874,8 +11874,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "True"
    }
@@ -11883,8 +11883,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "True"
    }
@@ -11901,14 +11901,14 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['h', 'e', 'l', 'l', 'o']"
    },
    {
     "id": "_end",
-    "iteration": 0,
+    "iteration": "end",
     "line": 5,
     "reached": true,
     "real": "['h', 'e', 'l', 'l', 'o']"
@@ -11924,14 +11924,14 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['o', 'l', 'l', 'e', 'h']"
    },
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['o', 'l', 'l', 'e', 'h']"
@@ -11940,7 +11940,7 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['h', 'a', 'n', 'n', 'a', 'H']"
@@ -11949,7 +11949,7 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
+    "iteration": "end",
     "line": 9,
     "reached": true,
     "real": "['h', 'a', 'n', 'n', 'a', 'H']"
@@ -11967,15 +11967,15 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "True"
    }
@@ -11990,15 +11990,15 @@
    },
    {
     "id": "P4",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "False"
    }
@@ -12006,8 +12006,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "False"
    }
@@ -12015,8 +12015,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "False"
    }
@@ -12033,15 +12033,15 @@
    },
    {
     "id": "P2",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "11"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 5,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "11"
    }
@@ -12063,15 +12063,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "2"
    }
@@ -12079,8 +12079,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "1"
    }
@@ -12088,8 +12088,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "1"
    }
@@ -12113,15 +12113,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "14"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 8,
     "reached": true,
     "real": "14"
    }
@@ -12136,15 +12136,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "6"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "6"
    }
@@ -12152,8 +12152,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "4"
    }
@@ -12161,8 +12161,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 9,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "4"
    }
@@ -12186,15 +12186,15 @@
    },
    {
     "id": "P3",
-    "iteration": 1,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "0"
    }
@@ -12209,15 +12209,15 @@
    },
    {
     "id": "P5",
-    "iteration": 1,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "0"
    },
    {
     "id": "_end",
-    "iteration": 1,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "0"
    }
@@ -12225,8 +12225,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 5,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "4"
    }
@@ -12234,8 +12234,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 5,
-    "line": 5,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "4"
    }
@@ -12252,15 +12252,15 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "5"
    }
@@ -12275,15 +12275,15 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "5"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "5"
    }
@@ -12291,8 +12291,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "1"
    }
@@ -12300,8 +12300,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 5,
     "reached": true,
     "real": "1"
    }
@@ -12325,15 +12325,15 @@
    },
    {
     "id": "P3",
-    "iteration": 4,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    }
@@ -12348,15 +12348,15 @@
    },
    {
     "id": "P5",
-    "iteration": 4,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "2"
    },
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "2"
    }
@@ -12364,8 +12364,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 5,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    }
@@ -12373,8 +12373,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 5,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "3"
    }
@@ -12398,15 +12398,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "True"
    }
@@ -12421,15 +12421,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "True"
    }
@@ -12437,8 +12437,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 3,
-    "line": 5,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "False"
    }
@@ -12446,8 +12446,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 3,
-    "line": 5,
+    "iteration": "end",
+    "line": 11,
     "reached": true,
     "real": "False"
    }
@@ -12471,15 +12471,15 @@
    },
    {
     "id": "P3",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "True"
    }
@@ -12494,15 +12494,15 @@
    },
    {
     "id": "P5",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 5,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "True"
    }
@@ -12510,8 +12510,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "False"
    }
@@ -12519,8 +12519,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "False"
    }
@@ -12544,15 +12544,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "[16, 1, 0, 9, 100]"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 4,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "[16, 1, 0, 9, 100]"
    }
@@ -12567,15 +12567,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 12,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "[0, 1, 9, 16, 100]"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 12,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "[0, 1, 9, 16, 100]"
    }
@@ -12583,8 +12583,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 12,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "[1, 4, 9, 25]"
    }
@@ -12592,8 +12592,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 12,
+    "iteration": "end",
+    "line": 14,
     "reached": true,
     "real": "[1, 4, 9, 25]"
    }
@@ -12610,15 +12610,15 @@
    },
    {
     "id": "P2",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "False"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 3,
+    "iteration": "end",
+    "line": 6,
     "reached": true,
     "real": "False"
    }
@@ -12633,15 +12633,15 @@
    },
    {
     "id": "P4",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "True"
    },
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "True"
    }
@@ -12649,8 +12649,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "True"
    }
@@ -12658,8 +12658,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": 0,
-    "line": 4,
+    "iteration": "end",
+    "line": 7,
     "reached": true,
     "real": "True"
    }
@@ -12683,15 +12683,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "apbqcr"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 6,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "apbqcr"
    }
@@ -12706,15 +12706,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "apbqcr"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "apbqcr"
    }
@@ -12722,8 +12722,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "abcdef"
    }
@@ -12731,8 +12731,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "abcdef"
    }
@@ -12756,15 +12756,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "28"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 7,
+    "iteration": "end",
+    "line": 9,
     "reached": true,
     "real": "28"
    }
@@ -12779,15 +12779,15 @@
    },
    {
     "id": "P5",
-    "iteration": "after",
-    "line": 11,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "16"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 11,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "16"
    }
@@ -12795,8 +12795,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 11,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "8"
    }
@@ -12804,8 +12804,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 11,
+    "iteration": "end",
+    "line": 13,
     "reached": true,
     "real": "8"
    }
@@ -12829,15 +12829,15 @@
    },
    {
     "id": "P3",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "-1"
    },
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "-1"
    }
@@ -12852,15 +12852,15 @@
    },
    {
     "id": "P5",
-    "iteration": 4,
-    "line": 6,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "3"
    },
    {
     "id": "_end",
-    "iteration": 4,
-    "line": 6,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "3"
    }
@@ -12868,8 +12868,8 @@
   "follow_up": [
    {
     "id": "F1",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "-1"
    }
@@ -12877,8 +12877,8 @@
   "follow_up_fix": [
    {
     "id": "_end",
-    "iteration": "after",
-    "line": 8,
+    "iteration": "end",
+    "line": 10,
     "reached": true,
     "real": "-1"
    }
