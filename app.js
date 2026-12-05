@@ -197,16 +197,12 @@ function editor(initial, id = "editor") {
   if (typeof ResizeObserver === "function") new ResizeObserver(() => sync()).observe(ta);
   ta.addEventListener("input", sync);
   ta.addEventListener("scroll", sync);
-  ta.addEventListener("keydown", (e) => {
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const s = ta.selectionStart;
-      ta.value = ta.value.slice(0, s) + "    " + ta.value.slice(ta.selectionEnd);
-      ta.selectionStart = ta.selectionEnd = s + 4; sync();
-    }
-  });
+  // Tab / Enter / Backspace indent like a Python editor, undoably; Esc then Tab leaves (editor-keys.js)
+  if (typeof window.attachPythonKeys === "function") window.attachPythonKeys(ta);
+  const hint = h("p", { class: "muted", id: `${id}-keys` }, h("small", {}, "Tab indents · Esc then Tab to leave the editor"));
+  ta.setAttribute("aria-describedby", hint.id);
   sync();
-  return h("div", { class: "editor" }, gutter, ta, mirror);
+  return h("div", {}, h("div", { class: "editor" }, gutter, ta, mirror), hint);
 }
 
 // "How it's judged": where the input lives, how the problem's own fix unpacks it (a top-level `a, b = name` line),
