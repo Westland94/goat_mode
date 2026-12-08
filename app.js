@@ -197,16 +197,25 @@ function editor(initial, id = "editor") {
   if (typeof ResizeObserver === "function") new ResizeObserver(() => sync()).observe(ta);
   ta.addEventListener("input", sync);
   ta.addEventListener("scroll", sync);
-  ta.addEventListener("keydown", (e) => {
-    if (e.key === "Tab") {
-      e.preventDefault();
-      const s = ta.selectionStart;
-      ta.value = ta.value.slice(0, s) + "    " + ta.value.slice(ta.selectionEnd);
-      ta.selectionStart = ta.selectionEnd = s + 4; sync();
-    }
-  });
+  // Tab / Enter / Backspace indent like a Python editor, undoably; Esc then Tab leaves (editor-keys.js)
+  if (typeof window.attachPythonKeys === "function") window.attachPythonKeys(ta);
+  const hint = h("p", { class: "muted", id: `${id}-keys` }, h("small", {}, "Tab indents · Esc then Tab to leave the editor"));
+  ta.setAttribute("aria-describedby", hint.id);
   sync();
-  return h("div", { class: "editor" }, gutter, ta, mirror);
+  return h("div", {}, h("div", { class: "editor" }, gutter, ta, mirror), hint);
+}
+
+// "How it's judged": where the input lives, how the problem's own fix unpacks it (a top-level `a, b = name` line),
+// and that checks read what the code PRINTS. p.judging_note replaces the print sentence where the generic one is wrong.
+function judgingNote(p, data) {
+  const name = data.name;
+  let preview = `${name} = ${pyRepr(data.value)}`;
+  if (preview.length > 90) preview = preview.slice(0, 89) + "…";
+  const m = ((p.fix && p.fix.recommended) || "").match(new RegExp(`^(\\w+(?:\\s*,\\s*\\w+)+)\\s*=\\s*${name}\\s*$`, "m"));
+  return h("p", { class: "muted", id: "judging-note" },
+    h("b", {}, "How it's judged: "), "your code gets the input as ", h("code", {}, name), " — here ", h("code", {}, preview), ". ",
+    m ? ["Unpack it first: ", h("code", {}, `${m[1]} = ${name}`), ". "] : null,
+    p.judging_note || "It's judged on what it prints: end with print(...) of your answer.");
 }
 
 // a code card's heading: "name = literal", or (Task 192) a block's own title when it has no named data
@@ -214,7 +223,18 @@ function dataHeading(data) { return data && data.name ? `${data.name} = ${pyRepr
 function iterLabel(it) {
   if (it === 0) return "before the loop";
   if (it === "after") return "after the loop";
+  if (it === "end") return "at the end of the run";
   return `iteration ${it}`;
+}
+// A line that calls a function is two steps in a trace: the call (`calls`), then the function's own steps, then
+// the same line finishing (`resume`). " · calls fn" / " · finishes" for a step's .where text, as the Scratch Pad says it.
+function callNote(steps, i) {
+  const s = steps[i];
+  if (!s) return "";
+  if (s.resume) return " · finishes";
+  if (!s.calls) return "";
+  const fn = steps[i + 1] && steps[i + 1].scope ? steps[i + 1].scope.fn : "";
+  return ` · calls ${fn && !fn.startsWith("<") ? fn : "a function"}`;
 }
 function predText(cp, p) {
   if (p == null) return "(no prediction)";
@@ -448,7 +468,7 @@ async function arenaSolve(pid) {
     job,
     dataCard({ name, value }, "The data (the visible test)"),
     h("div", { class: "card", id: "arena-expect" }, h("h3", {}, "Expected output"), h("code", {}, expectedText)),
-    h("div", { class: "card" }, h("h3", {}, `Your code (the data is already in ${name})`), ed,
+    h("div", { class: "card" }, h("h3", {}, `Your code (the data is already in ${name})`), judgingNote(p, { name, value }), ed,
       h("div", { class: "row mt" }, run, submit)),
     out, hiddenOut);
 }
@@ -530,7 +550,7 @@ function miniPlayer(trace, code, watch, data) {
     const s = steps[idx];
     fill(codeBox, codePanel(code, { cur: s ? s.line : null, id: "watch-code" }));
     fill(varsBox, 
-      h("div", { class: "where", id: "watch-where" }, s ? [h("span", { class: "iter" }, iterLabel(s.iteration)), `line ${s.line}`] : "Press Step or Play"),
+      h("div", { class: "where", id: "watch-where" }, s ? [h("span", { class: "iter" }, iterLabel(s.iteration)), `line ${s.line}${callNote(steps, idx)}`] : "Press Step or Play"),
       h("table", {}, ...(s ? watch.map((v) => {
         const w = watchedVal(steps, idx, v);
         return h("tr", { class: w.stale ? "stale" : w.changed ? "changed" : "" },
@@ -811,7 +831,7 @@ function beatExecute({ code, data, cps, preds, ev, phase, onDone, watch, label }
       }
     }
     fill(varsBox, 
-      h("div", { class: "where", id: "where" }, s ? [h("span", { class: "iter" }, iterLabel(s.iteration)), `line ${s.line}`] : "Not started — press Step"),
+      h("div", { class: "where", id: "where" }, s ? [h("span", { class: "iter" }, iterLabel(s.iteration)), `line ${s.line}${callNote(steps, idx)}`] : "Not started — press Step"),
       h("table", {}, ...rows),
       s && s.stdout ? h("div", { class: "printed" }, h("b", {}, "printed: "), s.stdout) : null,
       s && s.cut ? h("p", { class: "muted", id: "cutnote" }, `…it keeps going like this — the loop never ends. (${skipped} more steps skipped.)`) : null,
@@ -890,7 +910,7 @@ async function beatDivergence(ev, cps) {
 // Only ever shown on a miss; a matching prediction stays a fast path.
 function explainerCard(first, trace, p) {
   const steps = trace.steps;
-  const step = steps[first.step_index ?? steps.length - 1];
+  const stepAt = first.step_index ?? steps.length - 1, step = steps[stepAt];
   const parts = [h("h3", {}, "What just happened")];
   // the authored rule + bridge belong to one checkpoint (the trap); other misses get moment + generic bridge
   const authored = p.explain && p.explain.checkpoint === first.id ? p.explain : null;
@@ -911,7 +931,7 @@ function explainerCard(first, trace, p) {
         : ", and nothing you're watching changed.");
     }
     parts.push(h("div", { class: "ex-part", id: "ex-moment" }, h("b", {}, "The moment"),
-      h("div", { class: "where" }, h("span", { class: "iter" }, iterLabel(step.iteration)), `line ${step.line}`),
+      h("div", { class: "where" }, h("span", { class: "iter" }, iterLabel(first.iteration === "end" ? "end" : step.iteration)), `line ${step.line}${callNote(steps, stepAt)}`),
       h("div", { class: "code" }, h("div", { class: "ln stop" }, h("span", { class: "n" }, step.line), codeLine)),
       h("p", { class: "muted", style: "margin:8px 0 2px" }, "Just before the line ran:"),
       h("div", { class: "vars" }, h("table", {}, ...rows)),
@@ -974,7 +994,7 @@ function beatFix() {
     }
   } }, "Run checks");
   const fixEx = p.explain && p.explain.fix ? fixPatternCard(p) : null;
-  show(fixEx, h("div", { class: "card" }, h("h3", {}, "Edit the code"), ed,
+  show(fixEx, h("div", { class: "card" }, h("h3", {}, "Edit the code"), judgingNote(p, p.data), ed,
     h("div", { class: "row mt" }, run, hints.node)), out);
 }
 
@@ -986,7 +1006,7 @@ function fixPatternCard(p) {
   const walkBox = h("div", { id: "fx-walk-rows" }, h("p", { class: "muted" }, "Loading the real values…"));
   api("/api/trace", { code: p.fix.recommended, data: { [p.data.name]: p.data.value } }).then((trace) => {
     if (!walkBox.isConnected) return; // he already left the Fix beat
-    const firstIterStep = (line) => trace.steps.find((s) => s.line === line && (s.iteration === 1 || s.iteration === 0));
+    const firstIterStep = (line) => trace.steps.find((s) => s.line === line && !s.calls && (s.iteration === 1 || s.iteration === 0)); // a call line's completed step is its resume step
     fill(walkBox, ...fx.walk.map((w) => {
       const s = firstIterStep(w.line);
       let vals;
@@ -1177,7 +1197,7 @@ async function followUpFix(ev) {
     }
   } }, "Run checks");
   const skip = h("button", { class: "link", id: "fu-skip", onclick: () => done(false, ed.querySelector("textarea").value) }, "Leave it for now");
-  show(dataCard(fu.data, "New data"), h("div", { class: "card" }, ed, h("div", { class: "row mt" }, run, hint, skip)), out);
+  show(dataCard(fu.data, "New data"), h("div", { class: "card" }, judgingNote(p, fu.data), ed, h("div", { class: "row mt" }, run, hint, skip)), out);
 }
 
 // G6d (Task 124): the follow-up replay pill — his code on the follow-up's NEW data, run=fix, new tab.
@@ -1227,7 +1247,7 @@ function beatWriteCold() {
       },
     });
   } }, "Done — run it");
-  show(dataCard(p.data), h("div", { class: "card" }, h("h3", {}, `Your code (the data is already in ${p.data.name})`), ed,
+  show(dataCard(p.data), h("div", { class: "card" }, h("h3", {}, `Your code (the data is already in ${p.data.name})`), judgingNote(p, p.data), ed,
     h("div", { class: "row mt" }, btn, hints.node)));
 }
 
@@ -1322,7 +1342,7 @@ function beatInstinct() {
     } }, "Predict what it prints")));
   } }, "Run checks");
   show(dataCard(p.data, undefined, { compact: true }),
-    h("div", { class: "card" }, h("h3", {}, "Your first version"), ed, h("div", { class: "row mt" }, run, hints.node)), out);
+    h("div", { class: "card" }, h("h3", {}, "Your first version"), judgingNote(p, p.data), ed, h("div", { class: "row mt" }, run, hints.node)), out);
 }
 
 function beatOptimizeWhy() {

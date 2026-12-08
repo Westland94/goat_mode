@@ -3,6 +3,7 @@
 Shared by server.py (and any later test harness). Pure Python stdlib.
 """
 import ast
+import copy
 import datetime as dt
 import json
 import re
@@ -99,6 +100,8 @@ def validate_problem(p):
             for j, ch in enumerate(cp.get("choices") or [None]):
                 if not isinstance(ch, dict) or "label" not in ch or "match" not in ch:
                     errors.append(f"missing field 'checkpoints[{i}].choices[{j}].label/match'")
+    if "judging_note" in p and not (isinstance(p["judging_note"], str) and p["judging_note"].strip()):
+        errors.append("judging_note must be a non-empty string (it's optional)")
     errors += validate_flow(p)
     return errors
 
@@ -223,13 +226,24 @@ def validate_flow(p):
     return errors
 
 
+PROBLEM_FILE = re.compile(r"\d{3}-.*\.json\Z")  # NNN-<slug>.json; index.json and anything else is skipped
+_load_cache = {"key": None, "value": None}
+
+
 def load_all():
-    """Load every problems/*.json. Returns (valid problems by id, {filename: [errors]})."""
-    problems, errors = {}, {}
+    """Load every problems/NNN-*.json. Returns (valid problems by id, {filename: [errors]}).
+
+    Cached: the result is reused while every problem file keeps its name, mtime and size. Callers get the
+    cached dicts themselves and must not change them; get_problem hands out a copy."""
     try:
-        files = sorted(fn for fn in os.listdir(PROBLEMS_DIR) if fn.endswith(".json"))
+        files = sorted(fn for fn in os.listdir(PROBLEMS_DIR) if PROBLEM_FILE.match(fn))
+        key = (PROBLEMS_DIR, tuple((fn, st.st_mtime_ns, st.st_size)
+                                   for fn in files for st in [os.stat(os.path.join(PROBLEMS_DIR, fn))]))
     except OSError as e:
         return {}, {"problems/": [str(e)]}
+    if _load_cache["key"] == key:
+        return _load_cache["value"]
+    problems, errors = {}, {}
     for fn in files:
         try:
             with open(os.path.join(PROBLEMS_DIR, fn)) as f:
@@ -247,7 +261,8 @@ def load_all():
             errors[fn] = errs
         else:
             problems[p["id"]] = p
-    return problems, errors
+    _load_cache["key"], _load_cache["value"] = key, (problems, errors)
+    return _load_cache["value"]
 
 
 def load_problems():
@@ -255,10 +270,10 @@ def load_problems():
 
 
 def get_problem(pid):
-    """The one way to fetch a problem. Raises ProblemError with a plain message."""
+    """The one way to fetch a problem (a copy: load_all's cache stays untouched). Raises ProblemError with a plain message."""
     problems, errors = load_all()
     if pid in problems:
-        return problems[pid]
+        return copy.deepcopy(problems[pid])
     bad = [f"{fn}: {'; '.join(errs)}" for fn, errs in errors.items() if fn.startswith(f"{pid}-") or fn == f"{pid}.json"]
     if bad:
         raise ProblemError(f"Problem {pid} can't load — " + " | ".join(bad))
@@ -364,8 +379,24 @@ def _literal(text):
         return False, None
 
 
-def _squash(text):
-    return "".join(text.replace('"', "'").split())
+_PUNCT_SPACE = re.compile(r"\s*([,:;()\[\]{}<>=\-+*/])\s*")
+
+
+def _collapse(line, output):
+    """One line as text: quote style ignored, runs of whitespace count as one space (but never as none).
+    For a repr (output=False) spacing around punctuation doesn't count either: Counter({'a':2}) is Counter({'a': 2})."""
+    line = line.replace('"', "'")
+    if not output:
+        line = _PUNCT_SPACE.sub(r"\1", line)
+    return " ".join(line.split())
+
+
+def _lines(text):
+    """Output as lines: \r\n is \n, trailing whitespace on each line and trailing blank lines don't count."""
+    lines = [ln.rstrip() for ln in str(text).replace("\r\n", "\n").replace("\r", "\n").split("\n")]
+    while lines and not lines[-1]:
+        lines.pop()
+    return lines
 
 
 def strict_equal(a, b):
@@ -383,24 +414,46 @@ def strict_equal(a, b):
     return a == b
 
 
-def same_value(answer, actual_repr, printed=False):
+def same_value(answer, actual_repr, printed=False, output=False, seq_lenient=False):
     """Equality between what Andrew typed and the real value (a repr, or printed text if printed=True).
 
     Numbers are type-aware (3 vs 3.0, True vs 1 differ). Lenient only about notation:
-    typing ana for 'ana', and — for printed output, where quotes can't show — 'GOA' for GOA.
+    typing ana for 'ana', " for ', and — for printed output, where quotes can't show — 'GOA' for GOA.
+    Text of several lines is compared line by line: same number of lines, each pair equal by the
+    one-value rules. Line endings, trailing spaces and trailing blank lines don't count.
+    Inside a line that isn't a literal, a run of spaces counts as one, never as none. output=True is for
+    program output (checks, the end of a run), where that is all; otherwise the text is a repr Andrew
+    typed, and spacing around punctuation doesn't count (deque([1,2]) is deque([1, 2])).
+    seq_lenient=True (LeetCode-section checks): a printed tuple and list are the same answer at the top level of
+    a line, as LeetCode accepts either as a returned sequence; elements stay strict, nested ones included.
     """
     if answer is None:
         return False
     answer, actual_repr = str(answer).strip(), str(actual_repr).strip()
     ok_a, a = _literal(answer)
-    ok_b, b = _literal(actual_repr)
-    if printed and ok_a and isinstance(a, str) and a == actual_repr:
+    if printed and ok_a and isinstance(a, str) and _lines(a) == _lines(actual_repr):
         return True  # print shows GOA for the string 'GOA'; the quotes are notation, not a divergence
+    got, want = _lines(answer), _lines(actual_repr)
+    if len(got) != len(want):
+        return False
+    if len(got) <= 1:
+        return _same_line(answer, actual_repr, output, seq_lenient)
+    return all(_same_line(g, w, output, seq_lenient) for g, w in zip(got, want))
+
+
+def _same_line(answer, actual_repr, output, seq_lenient=False):
+    """One value (or one line of output): literals compare as values, else as text."""
+    answer, actual_repr = answer.strip(), actual_repr.strip()
+    ok_a, a = _literal(answer)
+    ok_b, b = _literal(actual_repr)
     if ok_a and ok_b:
+        # a written tuple or list on both sides: 0, 1 is a tuple to literal_eval, but not a printed sequence
+        if seq_lenient and {type(a), type(b)} == {list, tuple} and answer[0] in "([" and actual_repr[0] in "([":
+            return len(a) == len(b) and all(strict_equal(x, y) for x, y in zip(a, b))
         return strict_equal(a, b)
     if ok_b and isinstance(b, str):  # typed ana for 'ana'
         return answer.strip("'\"") == b
-    return _squash(answer) == _squash(actual_repr)
+    return _collapse(answer, output) == _collapse(actual_repr, output)
 
 
 _FOREVER_WORDS = ("forever", "never end", "never ends", "never stop", "never stops", "never finish",
@@ -412,6 +465,22 @@ def _predicts_forever(prediction):
     """For a run stopped at the step limit: did Andrew predict a loop that never ends?"""
     text = str(prediction).lower().replace("’", "'")
     return any(w in text for w in _FOREVER_WORDS)
+
+
+_NEGATION = re.compile(r"\b(no|not|never|without|nothing|doesn't|won't|isn't)\b")
+_CLAUSE_BREAK = re.compile(r"[,.;:!?\n]|\bbut\b")
+
+
+def _predicts_error(prediction, err_type):
+    """Did Andrew predict this error? He must name its type as a word (any case) in a clause where no
+    negation word (no, not, never, without, nothing, doesn't, won't, isn't; so also does not, will not)
+    comes before it: "raises a KeyError" yes, "no KeyError, prints 3" no. Clauses end at , . ; : ! ? or "but"."""
+    text = str(prediction).lower().replace("’", "'")
+    for m in re.finditer(r"\b" + re.escape(err_type.lower()) + r"\b", text):
+        clause = _CLAUSE_BREAK.split(text[:m.start()])[-1]
+        if not _NEGATION.search(clause):
+            return True
+    return False
 
 
 def _error_text(err):
@@ -446,7 +515,7 @@ def complexity_race(problem_id, runner=None):
     for n in sizes:
         for which, code in (("draft", p["draft_code"]), ("fix", p["fix"]["recommended"])):
             t = runner(code, build(n))
-            out[f"{which}_steps"].append(len(t["steps"]))
+            out[f"{which}_steps"].append(sum(1 for s in t["steps"] if not s.get("resume")))  # line executions
             out[f"{which}_out"].append(t.get("stdout", "").strip())
             if t.get("error"):
                 out.setdefault("errors", []).append({"size": n, "run": which, "type": t["error"]["type"]})
@@ -458,18 +527,26 @@ def complexity_race(problem_id, runner=None):
 def find_step(trace, at):
     """The step a checkpoint's `at` addresses. Default: the first step matching {line, iteration}.
     With the optional `occurrence` (Task 132, 0-based): the Nth execution of that line, whatever its
-    iteration label — so a 3rd+ recursive call (all labelled iteration 1) is addressable."""
+    iteration label — so a 3rd+ recursive call (all labelled iteration 1) is addressable.
+    A line that calls traced code is two steps (the call, then its "resume" step once the line completes):
+    they count as one execution, and the resume step is returned, since checkpoints read the line's `after`."""
+    steps = trace["steps"]
+
+    def completed(i):
+        j = steps[i].get("resumed_at")
+        return (j, steps[j]) if isinstance(j, int) and 0 <= j < len(steps) else (i, steps[i])
+
     if "occurrence" in at:
         n = 0
-        for i, s in enumerate(trace["steps"]):
-            if s["line"] == at["line"]:
+        for i, s in enumerate(steps):
+            if s["line"] == at["line"] and not s.get("resume"):
                 if n == at["occurrence"]:
-                    return i, s
+                    return completed(i)
                 n += 1
         return None, None
-    for i, s in enumerate(trace["steps"]):
-        if s["line"] == at["line"] and s["iteration"] == at["iteration"]:
-            return i, s
+    for i, s in enumerate(steps):
+        if s["line"] == at["line"] and s["iteration"] == at["iteration"] and not s.get("resume"):
+            return completed(i)
     return None, None
 
 
@@ -610,16 +687,16 @@ def evaluate_checkpoint(cp, trace, prediction):
             res["real"] = (printed + "\n" if printed else "") + "stops with " + _error_text(err)
             res["line"] = err.get("line")
             res["correct"] = bool(prediction) and (
-                err["type"].lower() in str(prediction).lower()
+                _predicts_error(prediction, err["type"])
                 or (err["type"] == "StepLimit" and _predicts_forever(prediction)))
         else:
             res["real"] = printed if printed else "(nothing printed)"
-            res["correct"] = same_value(prediction, printed, printed=True) if printed else (
+            res["correct"] = same_value(prediction, printed, printed=True, output=True) if printed else (
                 str(prediction).strip().lower() in ("", "nothing", "(nothing printed)"))
+        # an end reveal is about the whole run: "line N, at the end of the run", not the last line's loop label
+        res["iteration"] = "end"
         if trace["steps"]:
-            last = trace["steps"][-1]
-            res["line"] = res["line"] or last["line"]
-            res["iteration"] = last["iteration"]
+            res["line"] = res["line"] or trace["steps"][-1]["line"]
         return res
 
     idx, step = find_step(trace, cp["at"])
@@ -637,10 +714,10 @@ def evaluate_checkpoint(cp, trace, prediction):
         real = step["after"].get(var, "(not defined yet)")
         if step.get("error"):
             res["real"] = f"{real} — then the line stops with {_error_text(step['error'])}"
-            res["correct"] = same_value(prediction, real)
+            res["correct"] = same_value(prediction, real, output=False)
         else:
             res["real"] = real
-            res["correct"] = same_value(prediction, real)
+            res["correct"] = same_value(prediction, real, output=False)
         return res
 
     # outcome: which of the authored choices actually happened?
@@ -650,7 +727,7 @@ def evaluate_checkpoint(cp, trace, prediction):
         if m.get("error") and step.get("error"):
             actual_idx = i
         elif not step.get("error"):
-            if "var" in m and same_value(m["value"], step["after"].get(m["var"], "")):
+            if "var" in m and same_value(m["value"], step["after"].get(m["var"], ""), output=False):
                 actual_idx = i
             elif m.get("unchanged") and step["before"] == step["after"]:
                 actual_idx = i
@@ -661,7 +738,8 @@ def evaluate_checkpoint(cp, trace, prediction):
     if step.get("error"):
         label = f"{label}: {_error_text(step['error'])}"
     elif actual_idx is None:
-        label = f"something else — counts is {step['after'].get(cp['choices'][0]['match'].get('var', ''), '?')}"
+        var = cp["choices"][0]["match"].get("var")
+        label = f"something else — {var} is {step['after'].get(var, '?')}" if var else "something else happened"
     res["real"] = label
     res["actual_choice"] = actual_idx
     res["correct"] = chosen is not None and chosen == actual_idx
@@ -676,7 +754,9 @@ def evaluate(code, data, checkpoints, predictions):
 
 # ---------------------------------------------------------------- checks (does the code do what we meant?)
 
-def run_checks(code, checks, session=None):
+def run_checks(code, checks, session=None, seq_lenient=False):
+    """Run code on each check's input; pass = what it prints matches expected (same_value, output=True).
+    seq_lenient: a top-level tuple/list difference doesn't count (LeetCode-section problems)."""
     out = []
     for c in checks:
         t = run_trace(code, c["input"], session=session)
@@ -686,7 +766,7 @@ def run_checks(code, checks, session=None):
             passed = False
         else:
             got_text = got if got else "(nothing printed)"
-            passed = same_value(got, c["expected"])
+            passed = same_value(got, c["expected"], output=True, seq_lenient=seq_lenient)
         out.append({"input": c["input"], "expected": c["expected"], "got": got_text, "pass": passed})
     return {"results": out, "all_pass": all(r["pass"] for r in out)}
 
@@ -721,6 +801,12 @@ def verdict_for(record):
 def schedule(item, verdict, today):
     """Mutates and returns the per-problem schedule item."""
     item = dict(item or {"ladder": None, "next_recheck": None, "closed": False, "closed_on": None})
+    if item.get("closed"):
+        if verdict in ("clean", "cold_pass"):  # still his: stays closed
+            item["last_verdict"] = verdict
+            return item
+        item["closed"] = False  # anything short of a pass reopens it, from the first rung
+        item["closed_on"] = None
     if verdict in ("clean",):
         item["ladder"] = 1
     elif verdict in ("found", "helped", "cold_not_yet", "cold_helped"):

@@ -3,6 +3,7 @@
   "skill": "two-pointers-reverse",
   "title": "Reverse String",
   "section": "leetcode",
+  "judging_note": "It's judged on what it prints: reverse_string changes s in place and returns nothing, so call it and end with print(s).",
   "lc": {
     "number": 344,
     "title": "Reverse String",

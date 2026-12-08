@@ -1,12 +1,15 @@
 """Port P3 (Task 184): the 12 /api routes, ported from app/server.py's handlers (server.py:91-237) to a
 pure function the Web Worker calls. engine.py / tracer.py / stage_emitter.py / stage_check.py are imported
 UNCHANGED. The only adaptation: engine.run_trace is rebound to call tracer.run_one in-process (PORT-PLAN
-D1/D2) — no subprocess, no wall-clock kill (D3 is the shim's job, P4); the in-process 2000-step limit stays.
+D1/D2) — no subprocess; the in-process 2000-step limit stays. Each lesson trace stops itself after
+LESSON_TIME_LIMIT seconds (at its next step); the shim's clock (D3, P4) is the backstop for a call that never steps.
 Progress and today come in with each call (D7/D11) and changed progress goes back out — no file I/O.
 /api/intro_seen never reaches here: the worker answers it in JS (PORT-PLAN §5, route 10)."""
+import builtins
 import copy
 import datetime as dt
 import json
+import math
 import sys
 
 sys.path.insert(0, "/app")
@@ -18,7 +21,12 @@ import stage_emitter   # noqa: E402
 
 _FORCE_TIMEOUT = False  # Task 189: set only while answering the shim's __timeout route
 SCRATCH_MAX_STEPS = 1000  # Scratch S6: the Scratch Pad's step cap (route /api/scratch-trace)
-SCRATCH_RECURSION_LIMIT = 360  # Scratch S13: recursion limit during a scratch run (restored after). 360 → ~352 frames deep: a 1-step-per-call runaway raises RecursionError at ~352 steps, while a 3-step-per-call walk (132's no-seen draft) still meets the 1,000-step cap first (S12 behaviour kept)
+SCRATCH_TIME_LIMIT = 1.5  # seconds: a scratch run still going stops itself at its next step (under the shim's 2 s kill)
+SCRATCH_MAX_STEPS_LIMIT = 10000  # the most a scratch run may ask for (body "max_steps", clamped to 1..this)
+ATTEMPTS_KEEP = 300  # progress keeps the most recent attempts only (localStorage is small); items are all kept
+LESSON_TIME_LIMIT = 1.5  # seconds per lesson trace (every route but scratch): a slow trace becomes _TIMEOUT_RESULT alone
+USER_RECURSION_LIMIT = 1000  # user code gets Python's usual recursion headroom, counted from its module frame
+TRACER_FRAMES = 5  # the tracer's own frames on top of the deepest user frame (measured), so the user keeps the full 1,000
 
 
 def _index_users(code, structure):
@@ -90,6 +98,13 @@ def _stack_recorder_off():
         tracer._depth = _orig_depth
 
 
+def _scratch_cap(asked):
+    """The step cap for one scratch run: SCRATCH_MAX_STEPS unless the body asks for another, clamped to 1..10,000."""
+    if isinstance(asked, bool) or not isinstance(asked, (int, float)) or not math.isfinite(asked):
+        return SCRATCH_MAX_STEPS
+    return max(1, min(SCRATCH_MAX_STEPS_LIMIT, int(asked)))
+
+
 def _walk_roles(code, structure):
     """Scratch S12, static: what the graph device needs besides _index_users.
     loop_users — For-loop target names whose iterable contains `structure[...]` (`for nxt in graph[node]`,
@@ -118,9 +133,117 @@ def _run_trace(code, data=None, session=None):
     # Task 188: the subprocess always ran on a serialized COPY of data, so user code that mutates its input
     # (nums.sort(), letters.reverse()) never touched the caller's dicts. In-process it would: the checks
     # route echoes c["input"] back and /api/choices traces two programs on the same data — so copy here.
-    result = json.loads(json.dumps(tracer.run_one({"code": code, "data": copy.deepcopy(data or {})})))
+    # The recursion limit counts every frame on the stack, the worker's own too. Set it relative to here, so the
+    # user's module frame and its calls get Python's usual 1,000 wherever this runs from; put it back after,
+    # also when the user's code changed it.
+    # A lesson trace (the scratch route sets its own TIME_LIMIT first) gets LESSON_TIME_LIMIT of its own: past it,
+    # this one trace is the server's Timeout result and the call goes on, so one slow check doesn't take the
+    # whole call down with it at the shim's clock.
+    req = {"code": code, "data": copy.deepcopy(data or {})}
+    lesson = tracer.TIME_LIMIT is None
+    if lesson:
+        tracer.TIME_LIMIT = LESSON_TIME_LIMIT
+    try:
+        undo = _isolate()   # whatever the user's code changes in the app's modules or interpreter state is put back
+        set_limit, saved_limit = sys.setrecursionlimit, sys.getrecursionlimit()
+        sys.setrecursionlimit(_stack_depth() + 1 + USER_RECURSION_LIMIT + TRACER_FRAMES)   # +1: tracer.run_one's frame
+        try:
+            traced = tracer.run_one(req)
+        finally:
+            set_limit(saved_limit)   # first: a user limit of 50 would stop undo() itself
+            undo()
+    finally:
+        if lesson:
+            tracer.TIME_LIMIT = None
+    if lesson and traced.get("stopped") == "time_limit":
+        return json.loads(json.dumps(engine._TIMEOUT_RESULT))
+    result = json.loads(json.dumps(traced))
     result["timeout"] = False
     return result
+
+
+def _protected_modules():
+    """The modules _isolate snapshots besides builtins: the app's own (engine, tracer, stage_*, this one), sys,
+    and the stdlib modules they hold as globals (json, re, copy, ...), which the grader uses after a run."""
+    own = [engine, tracer, stage_check, stage_emitter, sys.modules[__name__]]
+    mods = {id(m): m for m in own}
+    for m in own:
+        for v in list(vars(m).values()):
+            if isinstance(v, type(sys)) and v is not builtins:
+                mods.setdefault(id(v), v)
+    return list(mods.values())
+
+
+_PROTECTED = None   # filled on the first run, once this module's globals are all bound
+
+
+def _isolate():
+    """Snapshot what the user's code could change for later calls; returns undo(), which puts it all back.
+
+    User code runs in this process (tracer.run_one), the app's modules a `sys.modules[...]` away. It can't
+    import them (tracer's guarded __import__), but it could still reach them, or the real builtins, through sys.
+    This is a self-study tool, not a security sandbox: the aim is that one run can't leak into the next or into
+    the grader by ordinary Python, not to stop a determined attacker (who could still upset the run in progress).
+
+    Put back: the __dict__ of builtins and of every _protected_modules() module (names rebound, added or
+    deleted; shallow, objects aren't copied; an added submodule that sys.modules holds stays, as an import
+    leaves it), the contents of sys.path / meta_path / path_hooks, the app's sys.modules entries, the trace and
+    profile hooks and the int-to-str digit limit. The recursion limit is _run_trace's own job.
+
+    Where the snapshot is taken matters. It is taken inside _run_trace, around tracer.run_one only: after this
+    module rebound engine.run_trace at import, and after a route's own swaps for the run (the scratch route's
+    tracer.MAX_STEPS, tracer._depth and setprofile; handle()'s _FORCE_TIMEOUT). undo() returns those to the
+    route's values, and the route's own finally then puts the originals back, as before.
+
+    undo() uses only names bound here, not module globals or builtins the user's code could have replaced,
+    and it restores the real builtins first."""
+    global _PROTECTED
+    if _PROTECTED is None:
+        _PROTECTED = _protected_modules()
+    real = vars(builtins)
+    real_saved = dict(real)
+    dicts = [(vars(m), dict(vars(m)), m.__name__ + ".") for m in _PROTECTED]
+    sys_mods = sys.modules
+    app_mods = {n: sys_mods.get(n) for n in tracer.APP_MODULES}
+    lists = [(lst, lst[:]) for lst in (sys.path, sys.meta_path, sys.path_hooks)]
+    hooks = (sys.settrace, sys.gettrace(), sys.setprofile, sys.getprofile(),
+             sys.set_int_max_str_digits, sys.get_int_max_str_digits())
+    type_of, module_type = type, type(sys)
+
+    def undo():
+        # names: drop added ones (the key-set compare is the cheap usual case), then rebind all saved ones
+        if real.keys() != real_saved.keys():
+            for k in real.keys() - real_saved.keys():
+                del real[k]
+        real.update(real_saved)
+        for d, saved, prefix in dicts:
+            if d.keys() != saved.keys():
+                for k in d.keys() - saved.keys():
+                    v = d[k]
+                    if not (type_of(v) is module_type and sys_mods.get(prefix + k) is v):
+                        del d[k]
+            d.update(saved)
+        for lst, saved in lists:
+            lst[:] = saved
+        for n, m in app_mods.items():
+            if m is None:
+                sys_mods.pop(n, None)
+            else:
+                sys_mods[n] = m
+        hooks[0](hooks[1])
+        hooks[2](hooks[3])
+        hooks[4](hooks[5])
+
+    return undo
+
+
+def _stack_depth():
+    """Frames on the stack, counting the caller's own frame."""
+    f, n = sys._getframe(1), 0
+    while f is not None:
+        n += 1
+        f = f.f_back
+    return n
 
 
 engine.run_trace = _run_trace  # stage_emitter and run_checks look it up on the module at call time
@@ -130,15 +253,35 @@ def _default_progress(p):
     return p if isinstance(p, dict) else {"attempts": [], "items": {}}  # server.py load_progress default
 
 
+def _last_attempts(prog):
+    """{problem_id: (date, position)} of each problem's latest attempt: the home page's card order."""
+    last = {}
+    for pos, a in enumerate(prog.get("attempts", [])):
+        if isinstance(a, dict) and a.get("problem_id"):
+            last[a["problem_id"]] = (str(a.get("date") or ""), pos)
+    return last
+
+
+def _trim_attempts(prog):
+    """Keep the last ATTEMPTS_KEEP attempts. Items whose attempts all fall off sort last on the home page, in
+    their items order (a stable sort); reorder items newest first so that order is still the latest-attempt one."""
+    attempts = prog.get("attempts")
+    if not isinstance(attempts, list) or len(attempts) <= ATTEMPTS_KEEP:
+        return
+    items = prog.get("items")
+    if isinstance(items, dict):
+        last = _last_attempts(prog)
+        order = sorted(items, key=lambda pid: last.get(pid, ("", -1)), reverse=True)
+        prog["items"] = {pid: items[pid] for pid in order}
+    prog["attempts"] = attempts[-ATTEMPTS_KEEP:]
+
+
 def _home(prog, today):
     problems = engine.load_problems()
     due = engine.due_today(prog, today)
     cards = [dict(item, problem_id=pid, one_liner=problems[pid]["one_liner"])
              for pid, item in prog.get("items", {}).items() if pid in problems]
-    last = {}
-    for pos, a in enumerate(prog.get("attempts", [])):
-        if isinstance(a, dict) and a.get("problem_id"):
-            last[a["problem_id"]] = (str(a.get("date") or ""), pos)
+    last = _last_attempts(prog)
     cards.sort(key=lambda c: last.get(c["problem_id"], ("", -1)), reverse=True)
     return {"today": today.isoformat(), "due": due,
             "problems": [{"id": p["id"], "title": p["title"], "skill": p["skill"],
@@ -195,20 +338,30 @@ def _post(route, body, prog, today):
         # Scratch S6: the same in-process tracer, at the Scratch Pad's tighter step cap (SCRATCHPAD-PLAN safety
         # rails: 1,000, not the lessons' 2,000). tracer.run_one reads MAX_STEPS at call time, so swap it for this
         # one run and always restore it — lesson routes keep 2,000. No second runner.
-        saved = tracer.MAX_STEPS
-        tracer.MAX_STEPS = SCRATCH_MAX_STEPS
+        # The page may ask for a longer run ("Run with 10,000 steps"): body max_steps, clamped to 1..10,000.
+        # User code gets the usual recursion headroom (_run_trace), so a runaway recursion usually meets the step
+        # cap first; the page reads the deep stack and says so.
+        # A wall-clock budget too (tracer.TIME_LIMIT): slow-but-stepping code stops itself at 1.5 s and keeps its
+        # steps ("stopped": "time_limit"), instead of meeting the shim's 2 s kill with nothing to show. Lesson
+        # routes get LESSON_TIME_LIMIT per trace instead (_run_trace), and a slow trace is the server's Timeout.
+        saved, saved_time = tracer.MAX_STEPS, tracer.TIME_LIMIT
+        tracer.MAX_STEPS = cap = _scratch_cap(body.get("max_steps"))
+        tracer.TIME_LIMIT = SCRATCH_TIME_LIMIT
         stacks, returns = _stack_recorder()   # S13: the call stack per step, without touching tracer.py
-        # S13: a lower recursion limit for scratch runs only, so runaway recursion raises RecursionError (the frozen
-        # stack + card) well inside the 1,000-step cap — at ~1 step per call, Python's default 1,000 would race it.
-        saved_limit = sys.getrecursionlimit()
-        sys.setrecursionlimit(SCRATCH_RECURSION_LIMIT)
         try:
             result = _run_trace(body["code"], body.get("data"))
         finally:
-            sys.setrecursionlimit(saved_limit)
-            tracer.MAX_STEPS = saved
+            tracer.MAX_STEPS, tracer.TIME_LIMIT = saved, saved_time
             _stack_recorder_off()
+        if result.get("stopped") == "step_limit":   # the fact, not a diagnosis: a long finite run stops here too
+            fact = f"Stopped at the {cap:,}-step limit."
+            for err in [result.get("error")] + [s.get("error") for s in result.get("steps") or []]:
+                if err and err.get("type") == "StepLimit":
+                    err["message"] = fact
         if len(stacks) == len(result.get("steps") or []):
+            for st, step in zip(stacks, result["steps"]):
+                if step.get("resume") and st["frames"]:
+                    st["frames"][0]["line"] = step["line"]   # a resume step is recorded once its frame has moved on
             result["stacks"] = stacks
             result["returns"] = {str(k): v for k, v in returns.items()}
         if body.get("structure"):   # S10: Rule 1(c)'s static index users for the page's pointer inference
@@ -217,11 +370,13 @@ def _post(route, body, prog, today):
         return 200, result, None
     if route == "/api/checks":
         p = engine.get_problem(body["problem_id"])
-        return 200, engine.run_checks(body["code"], body.get("checks") or p["checks"]), None
+        return 200, engine.run_checks(body["code"], body.get("checks") or p["checks"],
+                                      seq_lenient=p.get("section") == "leetcode"), None
     if route == "/api/verdict":
         return 200, {"verdict": engine.verdict_for(body)}, None
     if route == "/api/attempt":
         record, item = engine.record_attempt(prog, body, today)
+        _trim_attempts(prog)
         return 200, {"record": record, "item": item}, prog
     return 404, {"error": "not found"}, None
 

@@ -3,6 +3,7 @@
   "skill": "merge-sorted",
   "title": "Merge Sorted Array",
   "section": "leetcode",
+  "judging_note": "It's judged on what it prints: merge changes nums1 in place and returns nothing, so call it and end with print(nums1).",
   "lc": {
     "number": 88,
     "title": "Merge Sorted Array",

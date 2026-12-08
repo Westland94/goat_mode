@@ -7,10 +7,21 @@
 //    Task 186 (P5): it lives in localStorage["goat-progress"] — read at shim load (defensively: missing,
 //    corrupt or non-object starts from {}), written through on every save. window.goatProgress, when set
 //    before load (probes), still wins. Two tabs are not reconciled (PORT-PLAN D8 storage-event guard: a follow-up).
-//  - D3: a 2.0 s wall clock per call (engine.py:15 TIMEOUT_S), started when the call is handed to a booted
-//    worker. On expiry: worker.terminate(), a fresh worker boots, and the call resolves with
-//    engine.py's _TIMEOUT_RESULT (engine.py:145-146). The next call goes to the new worker.
+//  - D3: a wall clock per call, started when the call is handed to a booted worker: 2.0 s (engine.py TIMEOUT_S)
+//    per trace the call may run (callTimeout). Each lesson trace already stops itself at routes.py's
+//    LESSON_TIME_LIMIT, so this is the backstop for code that never steps. On expiry: worker.terminate(), a fresh
+//    worker boots, and the call resolves with engine.py's _TIMEOUT_RESULT. The next call goes to the new worker.
 const TIMEOUT_MS = 2000;
+const UNKNOWN_TRACES = 10;
+// How many traces a call may run: one per check for /api/checks (the problem's own checks when the body has
+// none: UNKNOWN_TRACES), two for /api/choices, UNKNOWN_TRACES for the complexity race, else one.
+function callTimeout(route, body) {
+  let n = 1;
+  if (route === "/api/checks") n = Array.isArray(body && body.checks) ? body.checks.length : UNKNOWN_TRACES;
+  else if (route === "/api/choices") n = 2;
+  else if (route === "/api/complexity") n = UNKNOWN_TRACES;
+  return TIMEOUT_MS * Math.max(1, n);
+}
 const TIMEOUT_RESULT = { steps: [], stdout: "", timeout: true, error: {
   type: "Timeout", message: "Stopped after 2 seconds — probably a loop that never ends.", line: null } };
 const WORKER_URL = new URL("../worker/goat-worker.mjs", import.meta.url);
@@ -38,7 +49,30 @@ function loadStored() {
     return v && typeof v === "object" && !Array.isArray(v) ? v : {};   // a non-object is overwritten on first save
   } catch { return {}; }                                                // corrupt JSON / storage blocked: still boot
 }
-function saveStored(p) { try { window.localStorage.setItem(STORE_KEY, JSON.stringify(p)); } catch { /* quota / blocked: keep the in-memory copy */ } }
+function saveStored(p) {
+  try { window.localStorage.setItem(STORE_KEY, JSON.stringify(p)); }
+  catch { saveFailed(); }   // quota / blocked: keep the in-memory copy and say so
+}
+// A visible, dismissible banner when progress can't be saved. Shown again by a later failed save.
+function saveFailed() {
+  stats.saveErrors = (stats.saveErrors || 0) + 1;
+  if (typeof document === "undefined" || !document.body || document.getElementById("save-error-banner")) return;
+  const bar = document.createElement("div");
+  bar.id = "save-error-banner";
+  bar.className = "save-error-banner";
+  bar.setAttribute("role", "alert");
+  const text = document.createElement("span");
+  text.textContent = "Your progress couldn't be saved in this browser (storage is full or blocked). It's kept until you close this tab.";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.id = "save-error-dismiss";
+  close.className = "btn ghost";
+  close.setAttribute("aria-label", "Dismiss");
+  close.textContent = "Dismiss";
+  close.addEventListener("click", () => bar.remove());
+  bar.append(text, close);
+  document.body.prepend(bar);
+}
 let progress = (window.goatProgress && typeof window.goatProgress === "object") ? window.goatProgress : loadStored();
 // Task 188 (Port P7, PORT-PLAN D10): the port's GOAT_TODAY. A pinned date wins, in this order: window.goatToday
 // (set before load by a probe), the ?today=YYYY-MM-DD URL param, then localStorage["goat-today"]. Anything that
@@ -50,6 +84,7 @@ const pinnedToday = () => {
 };
 let today = pinnedToday();
 let chain = Promise.resolve();
+let inFlight = 0;   // goatShim calls not yet answered (queued or on the worker)
 
 async function call(route, method, body) {
   await booted;
@@ -70,7 +105,7 @@ async function call(route, method, body) {
       } catch {
         resolve({ status: 200, json: JSON.parse(JSON.stringify(TIMEOUT_RESULT)), timedOut: true });
       }
-    }, TIMEOUT_MS);
+    }, callTimeout(route, body));
     waiting.set(id, (d) => { clearTimeout(timer); if (log) window.goatShimLog.push({ ...log, ms: Math.round(performance.now() - log.t0), status: d.status, json: JSON.parse(JSON.stringify(d.json)), progress: d.progress ? JSON.parse(JSON.stringify(d.progress)) : null }); resolve(d); });  /* the log keeps copies: app.js mutates what it gets (e.g. introSeen) */
     worker.postMessage(msg);
   });
@@ -81,8 +116,9 @@ window.goatShim = (path, opts = {}) => {
   const route = url.pathname.slice(url.pathname.indexOf("/api/"));
   const method = (opts.method || "GET").toUpperCase();
   const body = opts.body ? JSON.parse(opts.body) : null;
-  stats.calls += 1;
+  stats.calls += 1; inFlight += 1;
   const p = chain.then(() => call(route, method, body));
+  p.then(() => { inFlight -= 1; }, () => { inFlight -= 1; });
   chain = p.catch(() => {});
   return p.then((d) => {
     if (d.progress) { progress = d.progress; saveStored(progress); }
@@ -104,5 +140,6 @@ function restart() {
   if (!oldBootDone) booted.then(oldResolve);
   return booted;
 }
-// probe/test hooks (read-only views + the P5 seam)
-window.goatShimInfo = { stats, get progress() { return progress; }, setProgress(p) { progress = p; saveStored(p); }, setToday(t) { today = validDay(t); }, get today() { return today || localToday(); }, get booted() { return booted; }, restart };
+// probe/test hooks (read-only views + the P5 seam). ready: the current worker has booted (a first Run waits for it);
+// inFlight: calls not yet answered — Stop restarts the worker only when one is (an idle restart reboots Pyodide).
+window.goatShimInfo = { stats, get ready() { return bootDone; }, get inFlight() { return inFlight; }, get progress() { return progress; }, setProgress(p) { progress = p; saveStored(p); }, setToday(t) { today = validDay(t); }, get today() { return today || localToday(); }, get booted() { return booted; }, restart };

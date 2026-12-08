@@ -58,7 +58,8 @@
   <script>
     // A problem's prebuilt kit scene (stage/kit-<id>), played as-is: draft then fix, looping.
     // ?p=<id> picks the scene (default 001); only problems with a published scene play.
-    // Everything loads from this server: the runtime, its wasm, and the scene.
+    // The Rive runtime and its wasm come from jsDelivr; the scene from this site. A missing runtime or scene
+    // shows a message instead of throwing.
     const STAGE_IDS = ['001', '003', '010', '132'];
     const params = new URLSearchParams(location.search);
     const pid = params.get('p') || '001';
@@ -75,16 +76,30 @@
       showError(`There's no stage scene for problem ${pid} yet.`);
     } else {
       document.title = `Problem ${pid} — the stage`;
-      rive.RuntimeLoader.setWasmUrl('https://cdn.jsdelivr.net/npm/@rive-app/canvas@2.55.1/rive.wasm');
-      window.stageRive = new rive.Rive({
-        src: `stage/kit-${pid}.riv`,
-        canvas: document.getElementById('stage-canvas'),
-        stateMachines: 'State Machine 1',
-        autoplay: true,
-        layout: new rive.Layout({ fit: rive.Fit.Contain }),
-        onLoad: () => { window.stageRive.resizeDrawingSurfaceToCanvas(); window.stageLoaded = true; },
-        onLoadError: (e) => showError('The stage scene failed to load: ' + (e && e.data ? e.data : e)),
-      });
+      const scene = `stage/kit-${pid}.riv`;
+      const noScene = () => {
+        document.getElementById('stage-canvas').style.display = 'none';
+        showError(`The stage scene for problem ${pid} isn't part of this build.`);
+      };
+      if (typeof rive === 'undefined') {
+        document.getElementById('stage-canvas').style.display = 'none';
+        showError("The stage player couldn't load. Check your connection and reload.");
+      } else {
+        // ask for the scene first: a missing file shows the message above, not a broken canvas
+        fetch(scene, { method: 'HEAD' }).then((r) => {
+          if (!r.ok) return noScene();
+          rive.RuntimeLoader.setWasmUrl('https://cdn.jsdelivr.net/npm/@rive-app/canvas@2.55.1/rive.wasm');
+          window.stageRive = new rive.Rive({
+            src: scene,
+            canvas: document.getElementById('stage-canvas'),
+            stateMachines: 'State Machine 1',
+            autoplay: true,
+            layout: new rive.Layout({ fit: rive.Fit.Contain }),
+            onLoad: () => { window.stageRive.resizeDrawingSurfaceToCanvas(); window.stageLoaded = true; },
+            onLoadError: (e) => showError('The stage scene failed to load: ' + (e && e.data ? e.data : e)),
+          });
+        }).catch(noScene);
+      }
     }
   </script>
   <script>
