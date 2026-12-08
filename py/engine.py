@@ -3,6 +3,7 @@
 Shared by server.py (and any later test harness). Pure Python stdlib.
 """
 import ast
+import copy
 import datetime as dt
 import json
 import re
@@ -225,13 +226,24 @@ def validate_flow(p):
     return errors
 
 
+PROBLEM_FILE = re.compile(r"\d{3}-.*\.json\Z")  # NNN-<slug>.json; index.json and anything else is skipped
+_load_cache = {"key": None, "value": None}
+
+
 def load_all():
-    """Load every problems/*.json. Returns (valid problems by id, {filename: [errors]})."""
-    problems, errors = {}, {}
+    """Load every problems/NNN-*.json. Returns (valid problems by id, {filename: [errors]}).
+
+    Cached: the result is reused while every problem file keeps its name, mtime and size. Callers get the
+    cached dicts themselves and must not change them; get_problem hands out a copy."""
     try:
-        files = sorted(fn for fn in os.listdir(PROBLEMS_DIR) if fn.endswith(".json"))
+        files = sorted(fn for fn in os.listdir(PROBLEMS_DIR) if PROBLEM_FILE.match(fn))
+        key = (PROBLEMS_DIR, tuple((fn, st.st_mtime_ns, st.st_size)
+                                   for fn in files for st in [os.stat(os.path.join(PROBLEMS_DIR, fn))]))
     except OSError as e:
         return {}, {"problems/": [str(e)]}
+    if _load_cache["key"] == key:
+        return _load_cache["value"]
+    problems, errors = {}, {}
     for fn in files:
         try:
             with open(os.path.join(PROBLEMS_DIR, fn)) as f:
@@ -249,7 +261,8 @@ def load_all():
             errors[fn] = errs
         else:
             problems[p["id"]] = p
-    return problems, errors
+    _load_cache["key"], _load_cache["value"] = key, (problems, errors)
+    return _load_cache["value"]
 
 
 def load_problems():
@@ -257,10 +270,10 @@ def load_problems():
 
 
 def get_problem(pid):
-    """The one way to fetch a problem. Raises ProblemError with a plain message."""
+    """The one way to fetch a problem (a copy: load_all's cache stays untouched). Raises ProblemError with a plain message."""
     problems, errors = load_all()
     if pid in problems:
-        return problems[pid]
+        return copy.deepcopy(problems[pid])
     bad = [f"{fn}: {'; '.join(errs)}" for fn, errs in errors.items() if fn.startswith(f"{pid}-") or fn == f"{pid}.json"]
     if bad:
         raise ProblemError(f"Problem {pid} can't load — " + " | ".join(bad))

@@ -27,11 +27,9 @@ def test_draft_fails_a_check(pid):
 
 def test_problem_files_have_no_load_errors():
     _, errors = engine.load_all()
-    real = {fn: errs for fn, errs in errors.items() if fn != "index.json"}
-    assert real == {}
+    assert errors == {}
 
 
-@pytest.mark.xfail(strict=True, reason="index.json is read as a problem; fixed in T13")
 def test_index_json_is_not_read_as_a_problem():
     _, errors = engine.load_all()
-    assert errors == {}
+    assert "index.json" not in errors
