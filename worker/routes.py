@@ -1,7 +1,8 @@
 """Port P3 (Task 184): the 12 /api routes, ported from app/server.py's handlers (server.py:91-237) to a
 pure function the Web Worker calls. engine.py / tracer.py / stage_emitter.py / stage_check.py are imported
 UNCHANGED. The only adaptation: engine.run_trace is rebound to call tracer.run_one in-process (PORT-PLAN
-D1/D2) — no subprocess, no wall-clock kill (D3 is the shim's job, P4); the in-process 2000-step limit stays.
+D1/D2) — no subprocess; the in-process 2000-step limit stays. Each lesson trace stops itself after
+LESSON_TIME_LIMIT seconds (at its next step); the shim's clock (D3, P4) is the backstop for a call that never steps.
 Progress and today come in with each call (D7/D11) and changed progress goes back out — no file I/O.
 /api/intro_seen never reaches here: the worker answers it in JS (PORT-PLAN §5, route 10)."""
 import builtins
@@ -22,6 +23,8 @@ _FORCE_TIMEOUT = False  # Task 189: set only while answering the shim's __timeou
 SCRATCH_MAX_STEPS = 1000  # Scratch S6: the Scratch Pad's step cap (route /api/scratch-trace)
 SCRATCH_TIME_LIMIT = 1.5  # seconds: a scratch run still going stops itself at its next step (under the shim's 2 s kill)
 SCRATCH_MAX_STEPS_LIMIT = 10000  # the most a scratch run may ask for (body "max_steps", clamped to 1..this)
+ATTEMPTS_KEEP = 300  # progress keeps the most recent attempts only (localStorage is small); items are all kept
+LESSON_TIME_LIMIT = 1.5  # seconds per lesson trace (every route but scratch): a slow trace becomes _TIMEOUT_RESULT alone
 USER_RECURSION_LIMIT = 1000  # user code gets Python's usual recursion headroom, counted from its module frame
 TRACER_FRAMES = 5  # the tracer's own frames on top of the deepest user frame (measured), so the user keeps the full 1,000
 
@@ -133,15 +136,27 @@ def _run_trace(code, data=None, session=None):
     # The recursion limit counts every frame on the stack, the worker's own too. Set it relative to here, so the
     # user's module frame and its calls get Python's usual 1,000 wherever this runs from; put it back after,
     # also when the user's code changed it.
+    # A lesson trace (the scratch route sets its own TIME_LIMIT first) gets LESSON_TIME_LIMIT of its own: past it,
+    # this one trace is the server's Timeout result and the call goes on, so one slow check doesn't take the
+    # whole call down with it at the shim's clock.
     req = {"code": code, "data": copy.deepcopy(data or {})}
-    undo = _isolate()   # whatever the user's code changes in the app's modules or interpreter state is put back
-    set_limit, saved_limit = sys.setrecursionlimit, sys.getrecursionlimit()
-    sys.setrecursionlimit(_stack_depth() + 1 + USER_RECURSION_LIMIT + TRACER_FRAMES)   # +1: tracer.run_one's frame
+    lesson = tracer.TIME_LIMIT is None
+    if lesson:
+        tracer.TIME_LIMIT = LESSON_TIME_LIMIT
     try:
-        traced = tracer.run_one(req)
+        undo = _isolate()   # whatever the user's code changes in the app's modules or interpreter state is put back
+        set_limit, saved_limit = sys.setrecursionlimit, sys.getrecursionlimit()
+        sys.setrecursionlimit(_stack_depth() + 1 + USER_RECURSION_LIMIT + TRACER_FRAMES)   # +1: tracer.run_one's frame
+        try:
+            traced = tracer.run_one(req)
+        finally:
+            set_limit(saved_limit)   # first: a user limit of 50 would stop undo() itself
+            undo()
     finally:
-        set_limit(saved_limit)   # first: a user limit of 50 would stop undo() itself
-        undo()
+        if lesson:
+            tracer.TIME_LIMIT = None
+    if lesson and traced.get("stopped") == "time_limit":
+        return json.loads(json.dumps(engine._TIMEOUT_RESULT))
     result = json.loads(json.dumps(traced))
     result["timeout"] = False
     return result
@@ -238,15 +253,35 @@ def _default_progress(p):
     return p if isinstance(p, dict) else {"attempts": [], "items": {}}  # server.py load_progress default
 
 
+def _last_attempts(prog):
+    """{problem_id: (date, position)} of each problem's latest attempt: the home page's card order."""
+    last = {}
+    for pos, a in enumerate(prog.get("attempts", [])):
+        if isinstance(a, dict) and a.get("problem_id"):
+            last[a["problem_id"]] = (str(a.get("date") or ""), pos)
+    return last
+
+
+def _trim_attempts(prog):
+    """Keep the last ATTEMPTS_KEEP attempts. Items whose attempts all fall off sort last on the home page, in
+    their items order (a stable sort); reorder items newest first so that order is still the latest-attempt one."""
+    attempts = prog.get("attempts")
+    if not isinstance(attempts, list) or len(attempts) <= ATTEMPTS_KEEP:
+        return
+    items = prog.get("items")
+    if isinstance(items, dict):
+        last = _last_attempts(prog)
+        order = sorted(items, key=lambda pid: last.get(pid, ("", -1)), reverse=True)
+        prog["items"] = {pid: items[pid] for pid in order}
+    prog["attempts"] = attempts[-ATTEMPTS_KEEP:]
+
+
 def _home(prog, today):
     problems = engine.load_problems()
     due = engine.due_today(prog, today)
     cards = [dict(item, problem_id=pid, one_liner=problems[pid]["one_liner"])
              for pid, item in prog.get("items", {}).items() if pid in problems]
-    last = {}
-    for pos, a in enumerate(prog.get("attempts", [])):
-        if isinstance(a, dict) and a.get("problem_id"):
-            last[a["problem_id"]] = (str(a.get("date") or ""), pos)
+    last = _last_attempts(prog)
     cards.sort(key=lambda c: last.get(c["problem_id"], ("", -1)), reverse=True)
     return {"today": today.isoformat(), "due": due,
             "problems": [{"id": p["id"], "title": p["title"], "skill": p["skill"],
@@ -308,7 +343,7 @@ def _post(route, body, prog, today):
         # cap first; the page reads the deep stack and says so.
         # A wall-clock budget too (tracer.TIME_LIMIT): slow-but-stepping code stops itself at 1.5 s and keeps its
         # steps ("stopped": "time_limit"), instead of meeting the shim's 2 s kill with nothing to show. Lesson
-        # routes keep no budget: their judging treats a slow run as the server's Timeout, and that stays.
+        # routes get LESSON_TIME_LIMIT per trace instead (_run_trace), and a slow trace is the server's Timeout.
         saved, saved_time = tracer.MAX_STEPS, tracer.TIME_LIMIT
         tracer.MAX_STEPS = cap = _scratch_cap(body.get("max_steps"))
         tracer.TIME_LIMIT = SCRATCH_TIME_LIMIT
@@ -341,6 +376,7 @@ def _post(route, body, prog, today):
         return 200, {"verdict": engine.verdict_for(body)}, None
     if route == "/api/attempt":
         record, item = engine.record_attempt(prog, body, today)
+        _trim_attempts(prog)
         return 200, {"record": record, "item": item}, prog
     return 404, {"error": "not found"}, None
 

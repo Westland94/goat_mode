@@ -1,6 +1,5 @@
 /* Task 111 theme — from mockup.html: dark navy panels, gold accent, green/red semantics, Montserrat.
    The token names are kept so every existing rule picks the theme up. One theme (dark), no light variant. */
-@font-face { font-family: "Montserrat"; src: url("mockup-montserrat.ttf") format("truetype"); font-weight: 100 900; font-display: swap; }
 :root {
   --bg: #0c1220;
   --card: #151d2e;
@@ -422,3 +421,8 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-past-note { font-size: var(--fs-xs); color: var(--soft); white-space: nowrap; }
 /* sp24: the Scratch Pad Output panel — the printed text, as the code would show it. Existing tokens only. */
 .sp-output { margin: 8px 0 0; padding: 10px 12px; font-family: var(--mono); font-size: var(--fs-base); color: var(--code-ink); background: var(--code-bg); border-radius: var(--r-md); white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* progress couldn't be saved (the shim's localStorage.setItem threw) */
+.save-error-banner { position: sticky; top: 0; z-index: 1000; display: flex; gap: 12px; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: var(--split-bg); color: var(--ink); border-bottom: 2px solid var(--split); font-size: var(--fs-sm); }
+.save-error-banner .btn { padding: 6px 14px; min-height: 44px; flex: none; }

@@ -3,7 +3,7 @@
   "private": true,
   "description": "Browser checks for GOAT Mode (Playwright + a local Pyodide). Not part of the shipped site.",
   "scripts": {
-    "smoke": "node scratch.smoke.js && node input.smoke.js && node isolation.smoke.js && node lessons.smoke.js && node devices.smoke.js && node editor.smoke.js && node layout.smoke.js && node mechanics.smoke.js"
+    "smoke": "node scratch.smoke.js && node input.smoke.js && node isolation.smoke.js && node lessons.smoke.js && node devices.smoke.js && node editor.smoke.js && node layout.smoke.js && node mechanics.smoke.js && node progress.smoke.js && node pages.smoke.js"
   },
   "devDependencies": {
     "playwright": "1.63.0",

@@ -49,7 +49,7 @@ def test_fast_run_is_untouched_by_the_budget(routes):
     assert out["stopped"] is None and out["error"] is None and out["stdout"] == "1225\n"
 
 
-def test_lesson_trace_route_has_no_time_budget(routes, monkeypatch):
+def test_lesson_trace_route_ignores_the_scratch_budget(routes, monkeypatch):
     monkeypatch.setattr(routes, "SCRATCH_TIME_LIMIT", 0.05)
     code = "import time\nfor i in range(5):\n    time.sleep(0.03)\nprint('done')\n"
     res = call_route(routes, "/api/trace", {"code": code})
