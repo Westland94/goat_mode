@@ -423,6 +423,8 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-graph-live.sp-dep .sp-node.resolved circle { fill: var(--match-bg); stroke: var(--match); stroke-width: 3; }
 .sp-graph-live.sp-dep .sp-node.current circle { stroke: var(--vesper); stroke-width: 3; }
 .sp-graph-live.sp-dep .sp-node.current:not(.waiting):not(.base):not(.resolved) circle { fill: var(--vesper-bg); }
+.sp-graph-live.sp-dep .sp-node.returned circle { fill: none; stroke: var(--split); stroke-width: 2; stroke-dasharray: 4 3; }
+.sp-graph-live .sp-val.sp-noval { fill: var(--split); font-style: italic; }
 .sp-graph-live .sp-val { fill: var(--ink); font-family: var(--mono); font-size: 11px; paint-order: stroke; stroke: var(--code-bg); stroke-width: 4px; }
 .sp-graph-live .sp-hit { fill: var(--claude); font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; }
 .sp-showall { min-height: 0; display: inline; margin-left: 6px; font-size: var(--fs-sm); }

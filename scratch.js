@@ -1166,15 +1166,33 @@
         }
         return out;
       }
-      function mentionAdjacency(repr) {   // a dict-like repr → Map(key repr → [key reprs its value mentions]); null otherwise
-        const d = dictLike(repr); if (!d) return null;
-        const keys = new Set(d.entries.map(([key]) => key)), m = new Map();
-        for (const [key, val] of d.entries) m.set(key, [...new Set(valueTokens(val).filter((t) => t !== key && keys.has(t)))]);
+      // a dict repr → Map(key → value repr), parsed once per distinct repr string (a big unchanged dict repeats every step)
+      const dictMapCache = new Map();
+      function dictMap(repr) {
+        if (typeof repr !== 'string') return null;
+        if (dictMapCache.has(repr)) return dictMapCache.get(repr);
+        if (dictMapCache.size > 5000) dictMapCache.clear();
+        const d = dictLike(repr), m = d ? new Map(d.entries) : null;
+        dictMapCache.set(repr, m); return m;
+      }
+      // the keys of every OTHER dict in scope at a step (`known`, `memo`, …): names your code keeps elsewhere still count
+      // as nodes when a rule mentions them (a parent solved while parsing lives in `known`, not in the rules dict)
+      function otherKeys(vars, name) {
+        const out = new Set();
+        for (const [v, repr] of Object.entries(vars || {})) { if (v === name) continue; const m = dictMap(repr); if (m) for (const key of m.keys()) out.add(key); }
+        return out;
+      }
+      // a dict-like repr → Map(key repr → [the node reprs its value mentions]); null otherwise. A node is a key of this
+      // dict or of `extra` (other dicts' keys); any other token ('at', 'from', an undefined name) is not.
+      function mentionAdjacency(repr, extra) {
+        const d = dictMap(repr); if (!d) return null;
+        const m = new Map();
+        for (const [key, val] of d) m.set(key, [...new Set(valueTokens(val).filter((t) => t !== key && (d.has(t) || (extra && extra.has(t)))))]);
         return m;
       }
-      function graphCandidates(run) {   // dicts at the last step whose values mention their own keys
+      function graphCandidates(run) {   // dicts at the last step whose values mention their own keys or another dict's keys
         const last = run.steps.length ? (run.steps[run.steps.length - 1].after || {}) : {};
-        return dictNames(run).filter((n) => { const m = mentionAdjacency(last[n]); return !!m && [...m.values()].some((v) => v.length); });
+        return dictNames(run).filter((n) => { const m = mentionAdjacency(last[n], otherKeys(last, n)); return !!m && [...m.values()].some((v) => v.length); });
       }
       function layeredLayout(nodes, kidsOf, firsts) {   // longest-path layers + one barycenter pass; null on a cycle
         const inSet = new Set(nodes), kids = (n) => (kidsOf.get(n) || []).filter((x) => inSet.has(x));
@@ -1205,36 +1223,61 @@
         rows.forEach((row, L) => row.forEach((n) => { pos[n] = [W * xAt.get(n), 30 + L * ROW]; }));
         return { pos, W, H, rows: rows.length };
       }
+      // Resolution, two ways:
+      //   a values dict — another dict whose keys are nodes and whose values mention no node (`known`, `memo`): a node
+      //                   is resolved while it's a key there, with that value (first such dict wins). A call that
+      //                   returned while its node isn't there is "returned" (no value): the code came back without
+      //                   filling it in.
+      //   none          — a node is resolved when its call returns, with the return value (a None return doesn't count).
       function buildDepFrames(run, name) {
-        const adjs = run.steps.map((st) => mentionAdjacency((st.after || {})[name]));
-        const order = [], union = new Map();
+        const adjs = run.steps.map((st) => { const a = st.after || {}; return mentionAdjacency(a[name], otherKeys(a, name)); });
+        const order = [], union = new Map(), keyed = new Set();
+        const addNode = (n) => { if (!union.has(n)) { union.set(n, []); order.push(n); } };
         for (const m of adjs) if (m) for (const [a, outs] of m) {
-          if (!union.has(a)) { union.set(a, []); order.push(a); }
-          for (const b of outs) if (!union.get(a).includes(b)) union.get(a).push(b);
+          addNode(a); keyed.add(a);
+          for (const b of outs) { addNode(b); if (!union.get(a).includes(b)) union.get(a).push(b); }
         }
         const isNode = (r) => union.has(r), outDeg = (n) => (union.get(n) || []).length;
+        const last = run.steps.length ? (run.steps[run.steps.length - 1].after || {}) : {};
+        const valueDicts = dictNames(run).filter((v) => {
+          if (v === name) return false;
+          const m = dictMap(last[v]); if (!m || ![...m.keys()].some(isNode)) return false;
+          return [...m.values()].every((val) => !valueTokens(val).some(isNode));
+        });
         const nodeArg = (fr) => { const a = fr && (fr.args || []).find(([, v]) => isNode(v)); return a ? a[1] : null; };
-        const model = [], roots = [], resolved = new Map(), hits = new Map(), again = new Map(), stacks = run.stacks || [];
-        let hitTotal = 0, events = 0, capped = false;
+        const model = [], roots = [], hits = new Map(), again = new Map(), stacks = run.stacks || [];
+        const byReturn = new Map(), returned = new Set();
+        let prevResolved = new Map(), hitTotal = 0, events = 0, capped = false;
         const frames = run.steps.map((st, k) => {
           const S = stacks[k], d = S ? S.depth : 1;
           while (model.length > d) model.pop();   // guard: the returns below normally keep the model in step
           while (model.length < d) {
             const lvl = model.length + 1, n = lvl === 1 ? null : nodeArg(S && S.frames[d - lvl]);
             if (n) { const parent = [...model].reverse().find((r) => r.node); if (parent) parent.child = true; else if (!roots.includes(n)) roots.push(n); }
-            model.push({ node: n, child: false });
+            // what was true when this call STARTED: a cache hit is a call on a node already resolved by then
+            model.push({ node: n, child: false, wasResolved: !!n && (valueDicts.length ? prevResolved.has(n) : byReturn.has(n)), wasReturned: !!n && returned.has(n) });
           }
           const chain = model.filter((r) => r.node).map((r) => r.node);
-          const m = adjs[k], newly = [], hitNow = [];
+          const m = adjs[k], hitNow = [], after = st.after || {};
           for (const ret of (run.returns || {})[k] || []) {
             const rec = model.pop(); if (!rec || !rec.node) continue;
             const n = rec.node;
-            if (!resolved.has(n)) { resolved.set(n, ret.value); newly.push(n); }
-            else if (rec.child) again.set(n, (again.get(n) || 0) + 1);
-            else if (outDeg(n) > 0) { hits.set(n, (hits.get(n) || 0) + 1); hitTotal += 1; hitNow.push(n); }
+            if (!valueDicts.length && !byReturn.has(n) && ret.value !== 'None') byReturn.set(n, ret.value);
+            if (rec.wasReturned && rec.child) again.set(n, (again.get(n) || 0) + 1);   // called again and recursed again
+            else if (rec.wasResolved && !rec.child && outDeg(n) > 0) { hits.set(n, (hits.get(n) || 0) + 1); hitTotal += 1; hitNow.push(n); }
+            returned.add(n);
           }
-          const f = { present: m ? [...m.keys()] : [], edges: m ? [...m].flatMap(([a, outs]) => outs.map((b) => `${a}>${b}`)) : [],
-            chain, cur: chain.length ? chain[chain.length - 1] : null, resolved: Object.fromEntries(resolved), newly, hitNow,
+          let resolved = byReturn;
+          if (valueDicts.length) {
+            resolved = new Map();
+            for (const v of valueDicts) { const vm = dictMap(after[v]); if (vm) for (const [key, val] of vm) if (isNode(key) && !resolved.has(key)) resolved.set(key, val); }
+          }
+          const newly = [...resolved.keys()].filter((n) => !prevResolved.has(n));
+          prevResolved = new Map(resolved);
+          const present = m ? [...new Set([...m.keys(), ...[...m.values()].flat()])] : [];
+          const f = { present, edges: m ? [...m].flatMap(([a, outs]) => outs.map((b) => `${a}>${b}`)) : [],
+            chain, cur: chain.length ? chain[chain.length - 1] : null, resolved: Object.fromEntries(resolved),
+            returned: [...returned].filter((n) => !resolved.has(n) && !model.some((r) => r.node === n)), newly, hitNow,   // still-open calls aren't "returned"
             hits: Object.fromEntries(hits), again: Object.fromEntries(again), hitTotal, animate: false };
           const n = newly.length + hitNow.length;
           if (!capped && events + n <= EVENT_CAP) { events += n; f.animate = n > 0; } else if (n) capped = true;
@@ -1247,11 +1290,11 @@
           while (todo.length) { const n = todo.pop(); if (seen.has(n)) continue; seen.add(n); todo.push(...(union.get(n) || [])); }
           drawn = order.filter((n) => seen.has(n));
         }
-        const unused = roots.length && drawn.length <= DEP_CAP ? order.filter((n) => !drawn.includes(n)) : [];
+        const unused = roots.length && drawn.length <= DEP_CAP ? order.filter((n) => !drawn.includes(n) && keyed.has(n)) : [];
         const edgeOrder = drawn.flatMap((a) => (union.get(a) || []).filter((b) => drawn.includes(b)).map((b) => [a, b]));
         const layout = drawn.length <= DEP_CAP ? layeredLayout(drawn, union, roots) : null;
         return { name, order: drawn, unused, roots, edgeOrder, union, frames, layout, cyclic: drawn.length <= DEP_CAP && !layout,
-          memoDecorator: /@\s*(?:functools\.)?(?:cache|lru_cache)\b/.test(run.code || '') };
+          valueDicts, memoDecorator: /@\s*(?:functools\.)?(?:cache|lru_cache)\b/.test(run.code || '') };
       }
       function circleLayout(nodes) {
         const W = 400, H = 340, CX = 200, CY = 160, RAD = 118, pos = {};
@@ -1280,13 +1323,14 @@
         }
         const waiting = new Set(f.chain);
         for (const n of D.order) {
-          const done = n in f.resolved, base = done && !(D.union.get(n) || []).length;
-          const cls = ['sp-node', present.has(n) ? '' : 'pending', waiting.has(n) && !done ? 'waiting' : '', base ? 'base' : done ? 'resolved' : '',
+          const done = n in f.resolved, base = done && !(D.union.get(n) || []).length, back = !done && f.returned.includes(n);
+          const cls = ['sp-node', present.has(n) ? '' : 'pending', waiting.has(n) && !done && !back ? 'waiting' : '', base ? 'base' : done ? 'resolved' : '', back ? 'returned' : '',
             f.cur === n ? 'current' : '', an && (f.newly.includes(n) || f.hitNow.includes(n)) ? 'added' : ''].filter(Boolean).join(' ');
           const [x, y] = pos[n], g = mk('g', { class: cls, 'data-node': nodeLabel(n), 'data-motion': `dep:${nodeLabel(n)}` }, gN);
           mk('circle', { cx: x, cy: y, r: R }, g);
           const t = mk('text', { x, y: y + 4, 'text-anchor': 'middle', class: 'sp-label sp-in' }, g); t.textContent = clip(nodeLabel(n), 7);
           if (done) { const v = mk('text', { x, y: y + R + 14, 'text-anchor': 'middle', class: 'sp-val', 'data-value': nodeLabel(n) }, g); v.textContent = clip(noAddress(f.resolved[n]), 18); }
+          else if (back) { const v = mk('text', { x, y: y + R + 14, 'text-anchor': 'middle', class: 'sp-val sp-noval', 'data-value': nodeLabel(n) }, g); v.textContent = 'no value'; }
           const h = f.hits[n] || 0, ag = f.again[n] || 0;
           if (h) { const b = mk('text', { x: x + R + 2, y: y - R + 2, class: 'sp-hit', 'data-hits': h }, g); b.textContent = `×${h} reused`; }
           else if (ag) { const b = mk('text', { x: x + R + 2, y: y - R + 2, class: 'sp-badge', 'data-again': ag }, g); b.textContent = `×${ag} again`; }
