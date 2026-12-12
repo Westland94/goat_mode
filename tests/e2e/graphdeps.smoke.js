@@ -53,6 +53,30 @@ ${memo ? '    if name in memo:\n        return memo[name]\n' : ''}    rule = def
     return pos
 `;
 
+// a Day 7-shaped input of about the real size: NEED nodes SHOVEL can reach (plus SHOVEL), the rest unrelated; lines shuffled
+function bigInput() {
+  let seed = 12345; const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n; };
+  const nm = (i, tag) => { let s = ''; let k = i + 1; while (k > 0) { s = String.fromCharCode(65 + (k - 1) % 26) + s; k = Math.floor((k - 1) / 26); } return tag + s; };
+  const sign = (v) => (v < 0 ? String(v) : '+' + v);
+  const rules = {}, lines = [];
+  const make = (names) => names.forEach((n, i) => {
+    if (i < 12 || rnd(5) === 0) rules[n] = ['at', 1000 + rnd(9000), 1000 + rnd(9000)];
+    else if (rnd(2)) rules[n] = ['from', names[i - 1 - rnd(Math.min(i, 12))], rnd(401) - 200, rnd(401) - 200];
+    else rules[n] = ['between', names[i - 1 - rnd(Math.min(i, 12))], names[i - 1 - rnd(Math.min(i, 12))]];
+  });
+  const need = Array.from({ length: 160 }, (_, i) => nm(i, 'KQ')), other = Array.from({ length: 630 }, (_, i) => nm(i, 'XZ'));
+  make(need); make(other);
+  rules.SHOVEL = ['between', need[need.length - 1], need[need.length - 2]];
+  for (const [n, r] of Object.entries(rules)) lines.push(r[0] === 'at' ? `${n} is at ${r[1]},${r[2]}` : r[0] === 'from' ? `${n} is ${sign(r[2])},${sign(r[3])} from ${r[1]}` : `${n} is between ${r[1]} and ${r[2]}`);
+  for (let i = lines.length - 1; i > 0; i--) { const j = rnd(i + 1); [lines[i], lines[j]] = [lines[j], lines[i]]; }
+  const memo = {}, where = (n) => { if (n in memo) return memo[n]; const r = rules[n]; let p;
+    if (r[0] === 'at') p = [r[1], r[2]]; else if (r[0] === 'from') { const b = where(r[1]); p = [b[0] + r[2], b[1] + r[3]]; }
+    else { const a = where(r[1]), b = where(r[2]); p = [Math.floor((a[0] + b[0]) / 2), Math.floor((a[1] + b[1]) / 2)]; }
+    return (memo[n] = p); };
+  const p = where('SHOVEL');
+  return { text: lines.join('\n'), lines: lines.length, needed: Object.keys(memo).length, answer: `(${p[0]}, ${p[1]})` };
+}
+
 async function runCode(page) {
   await page.click('#ctl-run');
   await page.waitForFunction(() => !document.getElementById('ctl-run').disabled
@@ -162,6 +186,63 @@ const shot = async (page, name) => { if (!SHOTS) return; await page.waitForTimeo
     await page.fill('#scratch-code', SHARED + WHERE(false) + '\nprint(where("R"))\n');
     await runCode(page); await last(page); g = await graph(page);
     check(g && g.nodes.B.again === '×1 again' && !g.nodes.B.hit, 'without a memo, B is computed again', g && g.nodes.B);
+
+    // ---- a full-size input file (~790 lines, synthetic): Load file…, setup skipped, the whole graph with zoom and pan
+    const BIG = bigInput();
+    await page.click('#type-text');
+    check(await page.isVisible('#scratch-load') && !(await page.isVisible('#scratch-input')), 'Text type has a Load file… button');
+    check(await page.isVisible('#ctl-record-setup'), 'Text type shows "Record setup too"');
+    await page.fill('#scratch-code', '');
+    await page.setInputFiles('#scratch-file', { name: 'big.txt', mimeType: 'text/plain', buffer: Buffer.from(BIG.text) });
+    await page.waitForFunction(() => /^Loaded big\.txt/.test(document.getElementById('scratch-status').textContent));
+    code = await page.inputValue('#scratch-code');
+    check(code.startsWith('text = """') && code.length > 20000 && (await page.textContent('#scratch-status')).includes(`${BIG.lines.toLocaleString()} lines`), 'the file loads into text = """…""" (over 20,000 characters)', (await page.textContent('#scratch-status')));
+    await page.fill('#scratch-code', code.trimEnd() + '\n' + PARSE + WHERE(true) + '\nprint(where("SHOVEL"))\n');
+    let st = await runCode(page);
+    if (await page.$('#scratch-more-steps')) { await page.click('#scratch-more-steps'); st = await page.waitForFunction(() => !document.getElementById('ctl-run').disabled && /^(Ran|Stopped|The|\w+Error)/.test(document.getElementById('scratch-status').textContent), null, { timeout: 120000 }).then(() => page.textContent('#scratch-status')); }
+    check(/^Ran \d+ steps\. Lines 1–\d+ ran unrecorded \(setup\)/.test(st), 'the run finishes and says which setup lines ran unrecorded', st);
+    const firstLine = await page.evaluate(() => window.scratchRun.steps[0].line);
+    check(firstLine > BIG.lines && st.includes(`Lines 1–${firstLine - 1} ran`), 'the first recorded step is inside where(), past the parsing', [firstLine, st]);
+    const bigOut = await page.evaluate(() => window.scratchRun.stdout.trim());
+    check(bigOut === BIG.answer, 'it prints the right SHOVEL', [bigOut, BIG.answer]);
+    check(await page.evaluate(() => !!document.querySelector('#scratch-vars-body [data-var="text"][data-clipped]')), 'the Variables panel clips the long text value');
+    await page.selectOption('#scratch-graph-pick', 'defs');
+    g = await graph(page);
+    check(g && Object.keys(g.nodes).length === BIG.needed && BIG.needed > 20, `all ${BIG.needed} needed nodes are drawn`, g && Object.keys(g.nodes).length);
+    check(await page.isVisible('#scratch-depview') && await page.isVisible('#scratch-dep-tools'), 'a big graph gets the zoom / pan viewport');
+    const vb = () => page.evaluate(() => document.getElementById('scratch-depgraph').getAttribute('viewBox').split(' ').map(Number));
+    const curInView = () => page.evaluate(() => {
+      const svg = document.getElementById('scratch-depgraph'), [x, y, w, h] = svg.getAttribute('viewBox').split(' ').map(Number);
+      const c = svg.querySelector('.sp-node.current circle'); if (!c) return null;
+      const cx = Number(c.getAttribute('cx')), cy = Number(c.getAttribute('cy')); return cx >= x && cx <= x + w && cy >= y && cy <= y + h;
+    });
+    const deep = await frameWhere(page, (f) => f.chain.length >= 4);
+    await goto(page, deep);
+    check(await curInView(), 'Follow keeps the node being resolved in view');
+    await goto(page, deep + 40);
+    check(await curInView() !== false, 'Follow re-centres 40 steps later');
+    const w0 = (await vb())[2];
+    await page.click('#scratch-dep-zin');
+    check((await vb())[2] < w0, '+ zooms in', [(await vb())[2], w0]);
+    await page.click('#scratch-dep-fit');
+    const fitW = (await vb())[2];
+    check(fitW > w0 && (await page.getAttribute('#scratch-dep-follow', 'aria-pressed')) === 'false', 'Fit shows the whole graph and turns Follow off', fitW);
+    await page.click('#scratch-dep-follow');
+    await page.click('#scratch-dep-zin'); await page.click('#scratch-dep-zin');
+    const box = await page.$eval('#scratch-depgraph', (n) => { const b = n.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    const before = await vb();
+    await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x - 80, box.y - 40, { steps: 5 }); await page.mouse.up();
+    const after = await vb();
+    check(after[0] > before[0] && (await page.getAttribute('#scratch-dep-follow', 'aria-pressed')) === 'false', 'dragging pans and turns Follow off', [before, after]);
+    await goto(page, deep + 41);
+    check((await vb())[0] === after[0], 'with Follow off, stepping keeps your view', [after, await vb()]);
+    await last(page); g = await graph(page);
+    check(g && has(g.nodes.SHOVEL, 'resolved') && g.head.includes(`${BIG.needed} resolved`), 'at the end SHOVEL is resolved and the header counts every needed node', g && g.head);
+    await shot(page, 'big');
+    await page.check('#ctl-record-setup');
+    st = await runCode(page);
+    check(/step limit/.test(st) && !/unrecorded/.test(st) && (await page.evaluate(() => window.scratchRun.steps[0].line)) === 1, '"Record setup too" steps through the parsing again', st);
+    await page.uncheck('#ctl-record-setup');
 
     // ---- unpicking puts the stage back; no page errors
     await page.selectOption('#scratch-graph-pick', '');

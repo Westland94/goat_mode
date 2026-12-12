@@ -44,6 +44,7 @@
           <span id="scratch-stepno" class="muted"></span>
         </div>
         <p id="scratch-shortcuts" class="muted sp-shortcuts"><small>← → step · Space play · Home/End</small></p>
+        <label class="muted sp-recsetup" hidden title="Off: the lines before your first function call (reading the input) run at full speed and aren't recorded"><input type="checkbox" id="ctl-record-setup"> <small>Record setup too</small></label>
       </div>
       <div class="sp-statusbox">
         <p id="scratch-status" class="muted" role="status" aria-live="polite"></p>
@@ -76,6 +77,8 @@
         <input type="text" id="scratch-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Input" placeholder="e.g. 3, 1, 4, 1, 5">
         <textarea id="scratch-text" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Text input" placeholder="Paste your puzzle input here" hidden></textarea>
         <button type="button" class="btn" id="scratch-parse">Show it</button>
+        <button type="button" class="btn ghost" id="scratch-load" hidden>Load file…</button>
+        <input type="file" id="scratch-file" accept=".txt,text/plain" hidden>
       </div>
       <p id="scratch-help" class="muted sp-help">List: values separated by commas — e.g. 3, 1, 4 or 'a', 'b' or True, None — or a Python list like [[1, 2], [3]]</p>
       <div id="scratch-fixit" class="sp-fixit" role="alert" hidden></div>

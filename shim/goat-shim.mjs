@@ -20,7 +20,26 @@ function callTimeout(route, body) {
   if (route === "/api/checks") n = Array.isArray(body && body.checks) ? body.checks.length : UNKNOWN_TRACES;
   else if (route === "/api/choices") n = 2;
   else if (route === "/api/complexity") n = UNKNOWN_TRACES;
+  else if (route === "/api/scratch-trace") return scratchBudgetMs(body) + TIMEOUT_MS;
   return TIMEOUT_MS * Math.max(1, n);
+}
+// routes.py _scratch_time: a scratch run stops itself after 1.5 s per 1,000 steps asked (at most 10 s); the kill is 2 s past that
+function scratchBudgetMs(body) {
+  const asked = Number(body && body.max_steps), cap = Number.isFinite(asked) ? Math.max(1, Math.min(10000, Math.floor(asked))) : 1000;
+  return Math.min(10000, 1500 * Math.max(1, cap / 1000));
+}
+// routes.py _pack: a scratch trace asked with "pack" holds its reprs once, in json.reprs, and the steps hold indices.
+// Unpacked here, on the page's thread, so each repeated string is one shared JS string (never copied per step).
+function unpackTrace(j) {
+  if (!j || !j.packed || !Array.isArray(j.reprs)) return j;
+  const t = j.reprs, map = (d) => { if (!d || typeof d !== "object") return d; const o = {}; for (const k in d) o[k] = t[d[k]]; return o; };
+  for (const st of j.steps || []) {
+    if (st.before) st.before = map(st.before);
+    if (st.after) st.after = map(st.after);
+    if (st.scope && st.scope.shadowed) st.scope.shadowed = map(st.scope.shadowed);
+  }
+  delete j.reprs; delete j.packed;
+  return j;
 }
 const TIMEOUT_RESULT = { steps: [], stdout: "", timeout: true, error: {
   type: "Timeout", message: "Stopped after 2 seconds — probably a loop that never ends.", line: null } };
@@ -122,7 +141,8 @@ window.goatShim = (path, opts = {}) => {
   chain = p.catch(() => {});
   return p.then((d) => {
     if (d.progress) { progress = d.progress; saveStored(progress); }
-    return { ok: d.status >= 200 && d.status < 300, status: d.status, json: async () => d.json };
+    const json = route === "/api/scratch-trace" ? unpackTrace(d.json) : d.json;
+    return { ok: d.status >= 200 && d.status < 300, status: d.status, json: async () => json };
   });
 };
 /* Scratch S7: Stop. Terminate the worker NOW (whatever it is running) and boot a fresh one. Every call still waiting

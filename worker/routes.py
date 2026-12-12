@@ -21,7 +21,10 @@ import stage_emitter   # noqa: E402
 
 _FORCE_TIMEOUT = False  # Task 189: set only while answering the shim's __timeout route
 SCRATCH_MAX_STEPS = 1000  # Scratch S6: the Scratch Pad's step cap (route /api/scratch-trace)
-SCRATCH_TIME_LIMIT = 1.5  # seconds: a scratch run still going stops itself at its next step (under the shim's 2 s kill)
+SCRATCH_TIME_LIMIT = 1.5  # seconds per 1,000 steps asked: a scratch run still going stops itself at its next step
+SCRATCH_TIME_LIMIT_MAX = 10.0  # seconds: the most any scratch run gets (a 10,000-step run); the shim's kill is 2 s past it
+SCRATCH_MAX_REPR = 250000  # a scratch snapshot keeps reprs this long (lessons keep tracer.MAX_REPR, 2,000), so a pasted
+                           # puzzle input and the dict parsed from it stay whole for the stage
 SCRATCH_MAX_STEPS_LIMIT = 10000  # the most a scratch run may ask for (body "max_steps", clamped to 1..this)
 ATTEMPTS_KEEP = 300  # progress keeps the most recent attempts only (localStorage is small); items are all kept
 LESSON_TIME_LIMIT = 1.5  # seconds per lesson trace (every route but scratch): a slow trace becomes _TIMEOUT_RESULT alone
@@ -126,7 +129,44 @@ def _walk_roles(code, structure):
     return {"loop_users": sorted(loops), "entry_lines": sorted(entries)}
 
 
-def _run_trace(code, data=None, session=None):
+def _scratch_time(cap):
+    """The wall-clock budget of one scratch run: SCRATCH_TIME_LIMIT per 1,000 steps asked, at most SCRATCH_TIME_LIMIT_MAX."""
+    return min(SCRATCH_TIME_LIMIT_MAX, SCRATCH_TIME_LIMIT * max(1.0, cap / 1000))
+
+
+def _pack(result):
+    """Scratch: every snapshot repr goes into one table (result["reprs"], each distinct string once) and the steps
+    hold its index, so a big input that every step repeats is sent once. shim/goat-shim.mjs unpacks it."""
+    table, index = [], {}
+
+    def ix(v):
+        i = index.get(v)
+        if i is None:
+            i = index[v] = len(table)
+            table.append(v)
+        return i
+    for st in result.get("steps") or []:
+        for key in ("before", "after"):
+            d = st.get(key)
+            if isinstance(d, dict):
+                st[key] = {n: ix(v) for n, v in d.items()}
+        sc = st.get("scope")
+        if isinstance(sc, dict) and isinstance(sc.get("shadowed"), dict):
+            sc["shadowed"] = {n: ix(v) for n, v in sc["shadowed"].items()}
+    result["reprs"] = table
+    result["packed"] = 1
+    return result
+
+
+def _defines_function(code):
+    import ast
+    try:
+        return any(isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) for n in ast.walk(ast.parse(code)))
+    except SyntaxError:
+        return False
+
+
+def _run_trace(code, data=None, session=None, skip_setup=False, pack=False):
     if _FORCE_TIMEOUT:  # the server's per-trace timeout result (engine.py:145-146, as TraceSession.run returns it)
         return json.loads(json.dumps(engine._TIMEOUT_RESULT))
     # what the server's subprocess path returns (engine.py:213-232), minus the process.
@@ -140,6 +180,8 @@ def _run_trace(code, data=None, session=None):
     # this one trace is the server's Timeout result and the call goes on, so one slow check doesn't take the
     # whole call down with it at the shim's clock.
     req = {"code": code, "data": copy.deepcopy(data or {})}
+    if skip_setup:
+        req["skip_setup"] = True
     lesson = tracer.TIME_LIMIT is None
     if lesson:
         tracer.TIME_LIMIT = LESSON_TIME_LIMIT
@@ -157,6 +199,8 @@ def _run_trace(code, data=None, session=None):
             tracer.TIME_LIMIT = None
     if lesson and traced.get("stopped") == "time_limit":
         return json.loads(json.dumps(engine._TIMEOUT_RESULT))
+    if pack:   # before the JSON round trip, so a repeated big repr is written once
+        _pack(traced)
     result = json.loads(json.dumps(traced))
     result["timeout"] = False
     return result
@@ -344,15 +388,28 @@ def _post(route, body, prog, today):
         # A wall-clock budget too (tracer.TIME_LIMIT): slow-but-stepping code stops itself at 1.5 s and keeps its
         # steps ("stopped": "time_limit"), instead of meeting the shim's 2 s kill with nothing to show. Lesson
         # routes get LESSON_TIME_LIMIT per trace instead (_run_trace), and a slow trace is the server's Timeout.
-        saved, saved_time = tracer.MAX_STEPS, tracer.TIME_LIMIT
+        # Big inputs: the budget grows with the steps asked (_scratch_time), reprs may be SCRATCH_MAX_REPR long, an
+        # unchanged value's repr is reused (tracer.REPR_CACHE), and with body "pack" the reprs travel as one table.
+        # body "skip_setup": the module's lines before the first call into the code's own functions run unrecorded
+        # (only when the code defines one); a run that then records nothing is traced again in full.
+        saved = (tracer.MAX_STEPS, tracer.TIME_LIMIT, tracer.MAX_REPR, tracer.REPR_CACHE)
         tracer.MAX_STEPS = cap = _scratch_cap(body.get("max_steps"))
-        tracer.TIME_LIMIT = SCRATCH_TIME_LIMIT
-        stacks, returns = _stack_recorder()   # S13: the call stack per step, without touching tracer.py
+        tracer.TIME_LIMIT = limit = _scratch_time(cap)
+        tracer.MAX_REPR = SCRATCH_MAX_REPR
+        skip = bool(body.get("skip_setup")) and _defines_function(body["code"])
         try:
-            result = _run_trace(body["code"], body.get("data"))
+            for attempt in ((True, False) if skip else (False,)):
+                tracer.REPR_CACHE = {}
+                stacks, returns = _stack_recorder()   # S13: the call stack per step, without touching tracer.py
+                try:
+                    result = _run_trace(body["code"], body.get("data"), skip_setup=attempt, pack=bool(body.get("pack")))
+                finally:
+                    _stack_recorder_off()
+                if result.get("steps") or result.get("timeout"):
+                    break
         finally:
-            tracer.MAX_STEPS, tracer.TIME_LIMIT = saved, saved_time
-            _stack_recorder_off()
+            tracer.MAX_STEPS, tracer.TIME_LIMIT, tracer.MAX_REPR, tracer.REPR_CACHE = saved
+        result["time_limit_s"] = limit
         if result.get("stopped") == "step_limit":   # the fact, not a diagnosis: a long finite run stops here too
             fact = f"Stopped at the {cap:,}-step limit."
             for err in [result.get("error")] + [s.get("error") for s in result.get("steps") or []]:

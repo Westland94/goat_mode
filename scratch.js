@@ -13,7 +13,7 @@
         dict: 'Dict: no input to paste — dicts come from your code, and you\'ll see them when you run it.',
         graph: 'Graph: from->to (one way), a-b (both ways) or a lone node, separated by commas; nodes are numbers or names — e.g. 1->2, 2->3, 3-4, 5',
         text: 'Text: paste a puzzle input (many lines are fine) — it becomes text = """…""" at the top of your code. Parse it into a dict, Run, then pick that dict under "Draw as a graph".' };
-      const TEXT_CAP = 20000;
+      const TEXT_CAP = 200000;
       // a Python triple-quoted literal holding exactly t: backslashes doubled, any """ broken up, a trailing " escaped
       const tripleStr = (t) => '"""' + t.replace(/\\/g, '\\\\').replace(/"""/g, '\\"\\"\\"').replace(/"$/, '\\"') + '"""';
       const NODE_CAP = 14, NAME = /^[A-Za-z_][A-Za-z0-9_]*$/, INT_NODE = /^(0|[1-9][0-9]*)$/;
@@ -168,7 +168,7 @@
         if (type === 'text') {
           const t = raw.replace(/\r\n?/g, '\n').replace(/\n$/, '');
           if (!t.trim()) return { error: 'Paste some text — like your puzzle input.' };
-          if (t.length > TEXT_CAP) return { error: `That's ${t.length.toLocaleString()} characters — the Scratch Pad takes up to ${TEXT_CAP.toLocaleString()}. Paste the example input instead, or trim it.` };
+          if (t.length > TEXT_CAP) return { error: `That's ${t.length.toLocaleString()} characters — the Scratch Pad takes up to ${TEXT_CAP.toLocaleString()}. Trim it, or paste the example input instead.` };
           const lines = t.split('\n');
           return { type, name: 'text', lines, definition: `text = ${tripleStr(t)}` };
         }
@@ -286,10 +286,24 @@
       $('scratch-input').addEventListener('paste', () => setTimeout(go, 0));
       $('scratch-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
       $('scratch-text').addEventListener('paste', () => setTimeout(go, 0));
+      // Load file… / drop a file on the box: its text goes in the box and through the same parse (TEXT_CAP applies)
+      async function loadFile(file) {
+        if (!file) return;
+        if (file.size > TEXT_CAP * 4) { const fx = $('scratch-fixit'); fx.textContent = `${file.name} is ${Math.round(file.size / 1024).toLocaleString()} KB — the Scratch Pad takes up to ${TEXT_CAP.toLocaleString()} characters.`; fx.hidden = false; return; }
+        $('scratch-text').value = await file.text();
+        go();
+        status(`Loaded ${file.name} (${$('scratch-text').value.replace(/\r?\n$/, '').split('\n').length.toLocaleString()} lines).`);
+      }
+      $('scratch-load').addEventListener('click', () => $('scratch-file').click());
+      $('scratch-file').addEventListener('change', () => { const f = $('scratch-file').files[0]; $('scratch-file').value = ''; loadFile(f); });
+      $('scratch-text').addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) { e.preventDefault(); $('scratch-text').classList.add('drop'); } });
+      $('scratch-text').addEventListener('dragleave', () => $('scratch-text').classList.remove('drop'));
+      $('scratch-text').addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; $('scratch-text').classList.remove('drop'); if (f) { e.preventDefault(); loadFile(f); } });
       // Tab / Enter / Backspace indent like a Python editor, undoably; Esc then Tab leaves; Ctrl/Cmd+Enter runs (editor-keys.js)
       attachPythonKeys($('scratch-code'), { onRun: () => $('ctl-run').click() });
       const reset = (type) => { lastShown = null; $('scratch-input').value = ''; $('scratch-text').value = ''; $('scratch-input').placeholder = PLACEHOLDER[type];
-        $('scratch-input').hidden = type === 'text'; $('scratch-text').hidden = type !== 'text'; $('scratch-fixit').hidden = true; $('scratch-help').textContent = HELP[type];
+        $('scratch-input').hidden = type === 'text'; $('scratch-text').hidden = type !== 'text'; $('scratch-load').hidden = type !== 'text';
+        $('ctl-record-setup').parentElement.hidden = type !== 'text';   // skip_setup is the Text type's (a big pasted input) $('scratch-fixit').hidden = true; $('scratch-help').textContent = HELP[type];
         $('scratch-render').replaceChildren(Object.assign(el('p', 'muted', 'Your structure will appear here.'), { id: 'scratch-empty' })); };
       for (const b of types) b.addEventListener('click', () => {
         for (const o of types) { o.className = o === b ? 'btn' : 'btn ghost'; o.setAttribute('aria-checked', String(o === b)); }
@@ -322,6 +336,11 @@
       const speedSel = $('ctl-speed');
       try { const saved = localStorage.getItem(SPEED_KEY); if (saved in SPEEDS) speedSel.value = saved; } catch { /* storage blocked */ }
       const stepMs = () => SPEEDS[speedSel.value] || PACE_MS;
+      // Record setup too (off by default, remembered): off asks the worker to skip_setup — the lines before the first
+      // call into your own functions (reading a big input) run unrecorded, so the steps start where your logic does
+      const REC_KEY = 'goat-scratch-record-setup', recBox = $('ctl-record-setup');
+      try { recBox.checked = localStorage.getItem(REC_KEY) === '1'; } catch { /* storage blocked */ }
+      recBox.addEventListener('change', () => { try { localStorage.setItem(REC_KEY, recBox.checked ? '1' : '0'); } catch { /* storage blocked */ } });
       // The code box is always the editor (never swapped for a read-only copy, so undo history survives). A backdrop
       // behind the transparent textarea holds the same lines with the same font, padding and wrapping; the current
       // line is painted there (cur / stop). The gutter's numbers take each line's wrapped height from the backdrop.
@@ -1130,7 +1149,7 @@
       //              hit); a later call that DID recurse again is "again" (recomputed: no memo)
       // Roots are the nodes of the outermost such calls; only what they can reach is drawn, in layers (the root at the
       // top, base cases at the bottom). The rest is listed as not needed.
-      const GRAPH_PICK_KEY = 'goat-scratch-graph', DEP_CAP = 20;
+      const GRAPH_PICK_KEY = 'goat-scratch-graph', DEP_CAP = 600, DEP_SMALL = 20;   // > DEP_SMALL needed nodes: the zoom / pan viewport
       let graphPick = null;
       try { graphPick = localStorage.getItem(GRAPH_PICK_KEY) || null; } catch { /* storage blocked */ }
       function valueTokens(repr) {   // the quoted strings and bare ints anywhere in a value repr, as reprs
@@ -1168,14 +1187,20 @@
         for (const n of topo) for (const c of kids(n)) layer.set(c, Math.max(layer.get(c), layer.get(n) + 1));
         const rows = []; for (const n of nodes) (rows[layer.get(n)] = rows[layer.get(n)] || []).push(n);
         const rank = (n) => { const i = firsts.indexOf(n); return i === -1 ? firsts.length + nodes.indexOf(n) : i; };
-        const xAt = new Map(), parents = new Map(nodes.map((n) => [n, []]));
+        const xAt = new Map(), parents = new Map(nodes.map((n) => [n, []])), children = new Map(nodes.map((n) => [n, kids(n)]));
         for (const n of nodes) for (const c of kids(n)) parents.get(c).push(n);
-        rows.forEach((row, L) => {
-          const bary = (n) => { const ps = parents.get(n).filter((p) => xAt.has(p)); return ps.length ? ps.reduce((s, p) => s + xAt.get(p), 0) / ps.length : null; };
-          if (L === 0) row.sort((a, b) => rank(a) - rank(b));
-          else row.sort((a, b) => { const x = bary(a), y = bary(b); return x !== null && y !== null && x !== y ? x - y : rank(a) - rank(b); });
+        // barycenter ordering: down (by parents), up (by children), down again — fewer crossings on deep graphs
+        const sortRow = (row, nbrs) => {
+          const bary = (n) => { const ps = nbrs.get(n).filter((p) => xAt.has(p)); return ps.length ? ps.reduce((s, p) => s + xAt.get(p), 0) / ps.length : null; };
+          const key = new Map(row.map((n) => [n, bary(n)]));
+          row.sort((a, b) => { const x = key.get(a), y = key.get(b); return x !== null && y !== null && x !== y ? x - y : rank(a) - rank(b); });
           row.forEach((n, i) => xAt.set(n, (i + 0.5) / row.length));
-        });
+        };
+        rows.forEach((row, L) => { if (L === 0) { row.sort((a, b) => rank(a) - rank(b)); row.forEach((n, i) => xAt.set(n, (i + 0.5) / row.length)); } else sortRow(row, parents); });
+        if (rows.length > 2) {
+          for (let L = rows.length - 2; L >= 0; L--) sortRow(rows[L], children);
+          for (let L = 1; L < rows.length; L++) sortRow(rows[L], parents);
+        }
         const ROW = 80, W = Math.max(440, Math.max(...rows.map((r) => r.length)) * 96), H = 34 + (rows.length - 1) * ROW + 54, pos = {};
         rows.forEach((row, L) => row.forEach((n) => { pos[n] = [W * xAt.get(n), 30 + L * ROW]; }));
         return { pos, W, H, rows: rows.length };
@@ -1222,7 +1247,7 @@
           while (todo.length) { const n = todo.pop(); if (seen.has(n)) continue; seen.add(n); todo.push(...(union.get(n) || [])); }
           drawn = order.filter((n) => seen.has(n));
         }
-        const unused = roots.length ? order.filter((n) => !drawn.includes(n)) : [];
+        const unused = roots.length && drawn.length <= DEP_CAP ? order.filter((n) => !drawn.includes(n)) : [];
         const edgeOrder = drawn.flatMap((a) => (union.get(a) || []).filter((b) => drawn.includes(b)).map((b) => [a, b]));
         const layout = drawn.length <= DEP_CAP ? layeredLayout(drawn, union, roots) : null;
         return { name, order: drawn, unused, roots, edgeOrder, union, frames, layout, cyclic: drawn.length <= DEP_CAP && !layout,
@@ -1268,15 +1293,68 @@
         }
         const gT = mk('g', { class: 'sp-tokens' });
         if (f.cur && pos[f.cur]) mk('circle', { cx: pos[f.cur][0], cy: pos[f.cur][1], r: R + 5, class: 'sp-token', 'data-token': nodeLabel(f.cur) }, gT);
-        const lbl = (n) => nodeLabel(n);
-        const doing = f.cur ? ` · resolving ${lbl(f.cur)}${f.chain.length > 1 ? ` (waiting: ${f.chain.map(lbl).join(' → ')})` : ''}` : '';
-        head.textContent = `${D.name} — ${plural(f.present.length, 'node')}${D.roots.length ? ` · ${D.order.length} needed` : ''} · step ${k + 1}${doing}`
+        const lbl = (n) => nodeLabel(n), big = D.order.length > DEP_SMALL;
+        const chainTxt = f.chain.length > 6 ? `${[lbl(f.chain[0]), '…', ...f.chain.slice(-3).map(lbl)].join(' → ')}, ${f.chain.length} deep` : f.chain.map(lbl).join(' → ');
+        const doing = f.cur ? ` · resolving ${lbl(f.cur)}${f.chain.length > 1 ? ` (waiting: ${chainTxt})` : ''}` : '';
+        const nResolved = D.order.filter((n) => n in f.resolved).length;
+        head.textContent = `${D.name} — ${plural(f.present.length, 'node')}${D.roots.length ? ` · ${D.order.length} needed` : ''}${big ? ` · ${nResolved} resolved` : ''} · step ${k + 1}${doing}`
           + ` · ${plural(f.hitTotal, 'cache hit')}` + (D.memoDecorator ? ' (@cache hits skip Python, so they don\'t show)' : '')
           + (D.cyclic ? ' · has a cycle, drawn as a circle' : '') + (f.cappedFrom ? ' · animations off (400-event cap)' : '');
-        const parts = [head, svg];
-        if (D.unused.length) { const u = el('p', 'muted sp-dep-unused', `Not needed for ${D.roots.map(lbl).join(', ')}: ${D.unused.map(lbl).join(', ')}`); u.id = 'scratch-dep-unused'; parts.push(u); }
+        const parts = [head, ...(big ? depViewport(D, svg, pos, f) : [svg])];
+        if (D.unused.length) {   // a long list is cut: the first 12, then a count
+          const shown = D.unused.slice(0, 12).map(lbl).join(', ') + (D.unused.length > 12 ? ` and ${(D.unused.length - 12).toLocaleString()} more` : '');
+          const u = el('p', 'muted sp-dep-unused', `Not needed for ${D.roots.map(lbl).join(', ')}: ${shown}`); u.id = 'scratch-dep-unused'; u.dataset.count = D.unused.length; parts.push(u);
+        }
         box.replaceChildren(...parts); if (keep) box.append(keep);
         graphMotion(D, { cur: f.cur, visited: [], counts: {} }, pos, svg);
+      }
+      // A big graph (> DEP_SMALL needed nodes) sits in a fixed-height viewport: the SVG's viewBox is a window
+      // {x, y, w, h} onto the layout, kept on the graph (D.view) so it survives the per-step rebuild. Drag pans, the
+      // wheel zooms around the pointer, + / − zoom around the centre, Fit shows it all. Follow (on until you pan or
+      // press Fit) centres each step on the node being resolved, at the current zoom.
+      const DEP_FOLLOW_ACROSS = 7;   // nodes across the default Follow view
+      function depViewport(D, svg, pos, f) {
+        const L = D.layout || { W: 400, H: 340 };
+        const wrap = el('div', 'sp-dep-view'); wrap.id = 'scratch-depview'; wrap.append(svg);
+        const ratio = () => { const old = $('scratch-depview'); return old && old.clientWidth ? old.clientHeight / old.clientWidth : 0.62; };
+        const r = ratio();
+        if (!D.view) D.view = { w: Math.min(L.W, DEP_FOLLOW_ACROSS * 96), follow: true };
+        const V = D.view; V.h = V.w * r;
+        const focus = f.cur || D.roots[0] || D.order[0];
+        if (V.follow && pos[focus]) { V.x = pos[focus][0] - V.w / 2; V.y = pos[focus][1] - V.h / 2; }
+        if (V.x == null) { V.x = 0; V.y = 0; }
+        const apply = () => { svg.setAttribute('viewBox', `${V.x} ${V.y} ${V.w} ${V.h}`); svg.dataset.zoom = (L.W / V.w).toFixed(2); followBtn.setAttribute('aria-pressed', String(V.follow)); followBtn.className = 'btn sp-ptr-toggle' + (V.follow ? '' : ' ghost'); };
+        const zoom = (factor, cx = V.x + V.w / 2, cy = V.y + V.h / 2) => {
+          const w = Math.max(160, Math.min(Math.max(L.W, L.H / r) * 1.1, V.w * factor)), s2 = w / V.w;
+          V.x = cx - (cx - V.x) * s2; V.y = cy - (cy - V.y) * s2; V.w = w; V.h = w * r; apply();
+        };
+        const fit = () => { V.follow = false; const w = Math.max(L.W, L.H / r) * 1.04; V.w = w; V.h = w * r; V.x = (L.W - w) / 2; V.y = (L.H - V.h) / 2; apply(); };
+        const btn = (txt, label, fn) => { const b = el('button', 'btn ghost sp-ptr-toggle', txt); b.type = 'button'; b.setAttribute('aria-label', label); b.addEventListener('click', fn); return b; };
+        const followBtn = btn('Follow', 'Follow the node being resolved', () => { V.follow = !V.follow; if (V.follow && pos[focus]) { V.x = pos[focus][0] - V.w / 2; V.y = pos[focus][1] - V.h / 2; } apply(); });
+        followBtn.id = 'scratch-dep-follow';
+        const bar = el('div', 'sp-dep-tools'); bar.id = 'scratch-dep-tools';
+        const zin = btn('+', 'Zoom in', () => zoom(1 / 1.4)), zout = btn('−', 'Zoom out', () => zoom(1.4)), fitB = btn('Fit', 'Show the whole graph', fit);
+        zin.id = 'scratch-dep-zin'; zout.id = 'scratch-dep-zout'; fitB.id = 'scratch-dep-fit';
+        bar.append(zout, zin, fitB, followBtn, el('span', 'muted', 'drag to pan · wheel to zoom'));
+        svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+        const toUnits = (px) => px * V.w / (svg.clientWidth || 1);
+        let drag = null;
+        svg.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY, vx: V.x, vy: V.y, moved: false }; svg.setPointerCapture(e.pointerId); });
+        svg.addEventListener('pointermove', (e) => {
+          if (!drag) return;
+          const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+          if (!drag.moved && Math.hypot(dx, dy) < 3) return;
+          drag.moved = true; V.follow = false; V.x = drag.vx - toUnits(dx); V.y = drag.vy - toUnits(dy); apply();
+        });
+        const end = () => { drag = null; };
+        svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+        svg.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const b = svg.getBoundingClientRect(), cx = V.x + (e.clientX - b.left) * V.w / b.width, cy = V.y + (e.clientY - b.top) * V.h / b.height;
+          zoom(Math.exp(e.deltaY * 0.0015), cx, cy);
+        }, { passive: false });
+        apply();
+        return [bar, wrap];
       }
       // the picker: lists this run's candidate dicts; the pick is kept by name (this page and later visits)
       function applyDepPick(run) {
@@ -1311,8 +1389,12 @@
       // Scrubbing back simply shows that step's stack again. Display cap 50 frames, the rest fold into "and N more".
       // A RecursionError gets a plain-language card and the run freezes on its deepest step — never a traceback.
       const STACK_SHOW = 50;
-      const TIME_LIMIT_S = 1.5;   // routes.py SCRATCH_TIME_LIMIT
+      const timeLimitS = (run) => (run && run.timeLimit) || 1.5;   // routes.py _scratch_time (sent back as time_limit_s)
       // the shim's 2 s kill: one line never finished, so there are no steps to show
+      function skippedNote(res) {   // skip_setup: which module lines ran unrecorded
+        const sk = res && res.skipped_setup && res.skipped_setup.lines; if (!sk) return '';
+        return ` Lines ${sk[0]}${sk[1] !== sk[0] ? `–${sk[1]}` : ''} ran unrecorded (setup) — tick "Record setup too" to step through them.`;
+      }
       function stallCard() {
         const card = el('div', 'sp-fixit sp-card-loud'); card.id = 'scratch-stall-card'; card.setAttribute('role', 'alert');
         card.append(el('strong', '', 'Python was still busy on one line after 2 seconds (it never got to the next line), so the run was stopped.'),
@@ -1344,7 +1426,7 @@
         }
         if (run.stopped === 'time_limit') {   // slow-but-stepping code: the worker stopped it itself and kept its steps
           const card = el('div', 'sp-fixit sp-card-loud'); card.id = 'scratch-time-card'; card.setAttribute('role', 'alert');
-          card.append(el('strong', '', `Stopped after ${TIME_LIMIT_S} seconds at step ${run.steps.length.toLocaleString()} — scrub back to watch.`),
+          card.append(el('strong', '', `Stopped after ${timeLimitS(run)} seconds at step ${run.steps.length.toLocaleString()} — scrub back to watch.`),
             el('p', '', 'Each step here is slow, so the run hit the time limit before it finished.'));
           wrap.append(card);
         }
@@ -1435,6 +1517,7 @@
         sec.hidden = false; $('scratch-stdout').textContent = text.replace(/\n$/, '');
         $('scratch-stdout').hidden = !text; $('scratch-stdout-empty').hidden = !!text;
       }
+      const VAL_CLIP = 300, openVals = new Set();   // variables the user expanded ("show all"), kept across steps
       function showStep(k) {
         const run = window.scratchRun, body = $('scratch-vars-body');
         if (!run || !run.steps.length) { body.replaceChildren(el('p', 'muted', run && run.error ? 'No step ran.' : 'Nothing ran.')); return; }
@@ -1453,7 +1536,12 @@
         const scope = st.scope && st.scope.fn !== '<module>' ? st.scope : null;
         const row = (n, val, changed) => {
           const tr = el('tr', changed ? 'sp-var changed' : 'sp-var'); tr.dataset.name = n;
-          const v = el('td', 'sp-var-val', noAddress(val)); v.dataset.var = n;
+          const full = noAddress(val), v = el('td', 'sp-var-val'); v.dataset.var = n;
+          if (full.length > VAL_CLIP && !openVals.has(n)) {   // a big value (a pasted input): clipped, with "show all"
+            const more = el('button', 'link sp-showall', `… (${full.length.toLocaleString()} chars) · show all`); more.type = 'button';
+            more.addEventListener('click', () => { openVals.add(n); showStep(run.current); });
+            v.append(full.slice(0, VAL_CLIP), more); v.dataset.clipped = String(full.length);
+          } else v.textContent = full;
           tr.append(el('td', 'sp-var-name', n), v); return tr;
         };
         const list = el('div', 'vars sp-vars');
@@ -1589,7 +1677,7 @@
           const guess = ty === 'text' ? null : pasted || (ty === 'graph' ? 'graph' : staticGuess(code));
           const ask = async (name) => {
             inFlight += 1;
-            try { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; }
+            try { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code, pack: true }, ty === 'text' && !recBox.checked ? { skip_setup: true } : {}, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; }
             finally { inFlight -= 1; }
           };
           let [r, res] = await ask(guess), structure = guess;
@@ -1608,6 +1696,7 @@
           window.scratchRun = { code, steps: res.steps, stdout: res.stdout, error: err, stopped: res.stopped || null, timeout: !!res.timeout, cap, current: 0,
             errorStep: errStep == null ? null : { index: errStep, line: err.line ?? res.steps[errStep].line, kind: err.type, message: err.message, variables: res.steps[errStep].after || res.steps[errStep].before || {} } };
           const n = res.steps.length;
+          window.scratchRun.timeLimit = res.time_limit_s || null; openVals.clear();
           window.scratchRun.stacks = res.stacks || null; window.scratchRun.returns = res.returns || {};   // S13
           window.scratchRun.stackUsed = !!(res.stacks && res.stacks.some((x) => x.depth > 1));
           if (err && err.type === 'RecursionError' && res.stacks && n) {
@@ -1638,11 +1727,11 @@
           if (res.stopped === 'step_limit') status(window.scratchRun.capCalls
             ? `Stopped at the ${cap.toLocaleString()}-step limit with ${window.scratchRun.capCalls.toLocaleString()} calls stacked up. Frozen there; scrub back to watch the calls pile up.`
             : `Stopped at the ${cap.toLocaleString()}-step limit — this could be a loop that never ends, or just a long run. Frozen there; scrub back to watch it.`);
-          else if (res.stopped === 'time_limit') status(`Stopped after ${TIME_LIMIT_S} seconds at step ${n} — scrub back to watch.`);
+          else if (res.stopped === 'time_limit') status(`Stopped after ${timeLimitS(window.scratchRun)} seconds at step ${n} — scrub back to watch.`);
           else if (res.timeout) { status('Stopped after 2 seconds: Python was still busy on one line.'); $('scratch-stackwrap').replaceChildren(stallCard()); }
           else if (window.scratchRun.recursion) status(`Python stopped the run: ${(window.scratchRun.recursion.depth - 1).toLocaleString()} calls deep, past its recursion limit. Showing the deepest step.`);
           else if (err) status(`${err.type} on line ${err.line ?? '?'}: ${err.message} — ${n} step${n === 1 ? '' : 's'} ran.`);
-          else status(`Ran ${n} step${n === 1 ? '' : 's'}.`);
+          else status(`Ran ${n} step${n === 1 ? '' : 's'}.` + skippedNote(res));
           markStale();   // edited while it ran: stale from the start
           if (n) { $('scratch-scrub').max = String(n - 1); $('scratch-scrubber').hidden = false; }
           // S13: a RecursionError freezes at max depth; S14: a step-cap run freezes on its cap step (the structure stuck mid-loop)
