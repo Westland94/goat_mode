@@ -425,6 +425,14 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-graph-live.sp-dep .sp-node.current:not(.waiting):not(.base):not(.resolved) circle { fill: var(--vesper-bg); }
 .sp-graph-live .sp-val { fill: var(--ink); font-family: var(--mono); font-size: 11px; paint-order: stroke; stroke: var(--code-bg); stroke-width: 4px; }
 .sp-graph-live .sp-hit { fill: var(--claude); font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; }
+.sp-showall { min-height: 0; display: inline; margin-left: 6px; font-size: var(--fs-sm); }
+.sp-recsetup:not([hidden]) { display: inline-flex; align-items: center; gap: 4px; margin: 2px 0 0; }
+#scratch-text.drop { outline: 2px dashed var(--vesper); }
+.sp-dep-tools { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 4px 0 6px; }
+.sp-dep-view { height: 60vh; min-height: 280px; background: var(--code-bg); border-radius: var(--r-md); overflow: hidden; touch-action: none; }
+.sp-dep-view .sp-graph { width: 100%; height: 100%; max-height: none; margin: 0; cursor: grab; }
+.sp-dep-view .sp-graph:active { cursor: grabbing; }
+@media (max-width: 999px) { .sp-dep-view { height: 50vh; } }
 .sp-dep-unused { font-size: var(--fs-sm); margin: 6px 0 0; }
 #scratch-text { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--fs-sm); }
 .sp-textprev { margin: 6px 0 0; padding: 8px; background: var(--code-bg); color: var(--code-ink); border-radius: var(--r-sm); font-family: var(--mono); font-size: var(--fs-xs); white-space: pre; overflow-x: auto; }

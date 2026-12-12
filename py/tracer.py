@@ -28,6 +28,7 @@ import os
 import re
 import sys
 import time
+from inspect import CO_OPTIMIZED
 
 FILENAME = "<goat>"
 MAX_STEPS = 2000  # a run that reaches this many steps stops itself and returns what it has
@@ -36,6 +37,16 @@ MAX_STEPS = 2000  # a run that reaches this many steps stops itself and returns 
 # (topItems, dictEntries, strChars) just see "not a list" for that step.
 MAX_REPR = 2000
 TIME_LIMIT = None  # seconds of wall clock a run may take before it stops itself at its next step; None = no limit
+# Scratch Pad only (routes.py sets it to {} for one run, then back to None): show() reuses the repr of a value it has
+# seen before when that value provably hasn't changed, so a big input (a 20 KB string, a 600-key dict) costs one repr
+# per change instead of one per step. Keyed by id(); every entry keeps its object alive, so an id is never reused.
+#   immutable  — a str / int / float / bool / bytes / None, or a tuple of those (nested): same object, same repr
+#   dict, list — every key and value is such an immutable, and the same objects in the same order (checked by id)
+# Anything holding a mutable item (a dict of lists) is repr'd every time, as before.
+REPR_CACHE = None
+REPR_CACHE_MIN = 200  # values with shorter reprs aren't worth caching
+REPR_CACHE_MAX = 4000  # entries; past this the cache starts over
+_SCALARS = (str, int, float, bool, bytes, type(None), complex)
 
 
 class StepLimit(BaseException):
@@ -105,13 +116,61 @@ _DISCARD = _Discard()
 _ADDRESS = re.compile(r" at 0x[0-9a-fA-F]+(?=>$)")
 
 
+def _frozen(v, depth=0):
+    """True for a value whose repr can only change if the object itself is replaced."""
+    t = type(v)
+    if t in _SCALARS:
+        return True
+    return t is tuple and depth < 4 and all(_frozen(x, depth + 1) for x in v)
+
+
+def _ids(value):
+    """The identity snapshot of a dict's or list's items (the objects themselves are kept by the cache entry)."""
+    if type(value) is dict:
+        return (tuple(map(id, value.keys())), tuple(map(id, value.values())))
+    return tuple(map(id, value))
+
+
+def _cache_get(cache, value):
+    entry = cache.get(id(value))
+    if entry is None or entry[0] is not value:
+        return None
+    if entry[1] is None or _ids(value) == entry[1]:
+        return entry[2]
+    return None
+
+
+def _cache_put(cache, value, text):
+    if len(text) < REPR_CACHE_MIN:
+        return
+    t = type(value)
+    if _frozen(value):
+        ids = None
+    elif t is dict and all(type(k) in _SCALARS or _frozen(k) for k in value) and all(_frozen(v) for v in value.values()):
+        ids = _ids(value)
+    elif t is list and all(_frozen(v) for v in value):
+        ids = _ids(value)
+    else:
+        return
+    if len(cache) >= REPR_CACHE_MAX:
+        cache.clear()
+    # keep the items alive too, so the ids in the snapshot can't be reused by new objects
+    keep = (list(value.items()) if t is dict else list(value)) if ids is not None else None
+    cache[id(value)] = (value, ids, text, keep)
+
+
 def show(value):
     """repr(value), minus the memory address an angle-bracket object repr carries (Task 129):
     `<function is_bad at 0x10a9c4dc0>` -> `<function is_bad>`. Addresses change every run and mean
     nothing to the learner. String reprs are quoted, so they never start with '<' and stay as they are.
 
     Never raises: a repr that fails gives `<unprintable TypeName>`. Anything the repr prints is dropped,
-    and the result is cut to MAX_REPR characters."""
+    and the result is cut to MAX_REPR characters. With REPR_CACHE on (Scratch Pad), an unchanged value's repr is reused."""
+    cache = REPR_CACHE
+    if cache is not None:
+        hit = _cache_get(cache, value)
+        if hit is not None:
+            return hit
     saved = sys.stdout
     sys.stdout = _DISCARD
     try:
@@ -124,6 +183,8 @@ def show(value):
         text = _ADDRESS.sub("", text)
     if len(text) > MAX_REPR:
         text = text[:MAX_REPR] + "…"
+    if cache is not None:
+        _cache_put(cache, value, text)
     return text
 
 
@@ -280,7 +341,10 @@ def run_one(req):
     # Per frame: the step of the line it is running ("step"), or, once that line called into traced code,
     # the finished call step waiting for the line to complete ("call"), plus any error the line raised itself.
     pending = {}
-    state = {"recording": True}
+    # skip_setup (Scratch Pad): lines of the module that run before the first call into one of the code's own
+    # functions run at full speed and are not recorded (the parsing of a big input); recording starts with that
+    # call and then covers everything, module lines included. "skipped" = [first, last] module line skipped.
+    state = {"recording": True, "started": not req.get("skip_setup"), "skipped": set(), "start_line": None}
     deadline = time.monotonic() + TIME_LIMIT if TIME_LIMIT else None
 
     def room():
@@ -323,6 +387,10 @@ def run_one(req):
     def local_trace(frame, event, arg):
         if not state["recording"]:
             return None
+        if not state["started"]:
+            if event == "line":
+                state["skipped"].add(frame.f_lineno)
+            return local_trace
         if event == "line":
             finish(frame)
             room()
@@ -359,6 +427,14 @@ def run_one(req):
     def global_trace(frame, event, arg):
         if frame.f_code.co_filename != FILENAME:
             return None
+        if not state["started"]:
+            code = frame.f_code
+            if code.co_flags & CO_OPTIMIZED and not code.co_name.startswith("<"):   # a def'd function (not a lambda,
+                state["started"] = True                                              # comprehension or class body)
+                caller = frame.f_back
+                state["start_line"] = caller.f_lineno if caller is not None and caller.f_code.co_filename == FILENAME else None
+            else:
+                return local_trace
         if state["recording"]:
             caller = called_from(frame)
             p = pending.get(caller) if caller is not None else None
@@ -423,7 +499,15 @@ def run_one(req):
         s.pop("_call", None)
     return {"steps": steps, "stdout": captured.getvalue(), "error": error,
             "truncated": not state["recording"],
+            **_skipped(req, state),
             "stopped": {"StepLimit": "step_limit", "TimeLimit": "time_limit"}.get(error["type"]) if error else None}
+
+
+def _skipped(req, state):
+    """skip_setup's report: the first and last module line that ran unrecorded (the line making the first call is
+    the start of the recording, not setup)."""
+    lines = state["skipped"] - {state["start_line"]} if req.get("skip_setup") else set()
+    return {"skipped_setup": {"lines": [min(lines), max(lines)]}} if lines else {}
 
 
 def main():
