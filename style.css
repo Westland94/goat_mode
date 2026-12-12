@@ -414,6 +414,20 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-card.gone { animation: sp-card-out var(--motion-dur) var(--motion-ease) forwards; }
 .sp-graph-live .sp-fill { fill: var(--match); pointer-events: none; }
 .sp-graph-live .sp-token { fill: none; stroke: var(--vesper); stroke-width: 3; pointer-events: none; }
+/* Dependency graphs ("Draw as a graph"): waiting on the call stack = gray, base case = green, resolved = green ring + value */
+.sp-graph-pickrow:not([hidden]) { display: flex; gap: 8px; align-items: center; margin: 4px 0 6px; }
+.sp-graph-live.sp-dep .sp-node.waiting circle { fill: #4a5670; stroke: var(--soft); }
+.sp-graph-live.sp-dep .sp-in { font-size: 11px; font-weight: 600; stroke-width: 0; }
+.sp-graph-live.sp-dep .sp-node.base .sp-in { fill: var(--match-bg); }
+.sp-graph-live.sp-dep .sp-node.base circle { fill: var(--match); stroke: var(--match); }
+.sp-graph-live.sp-dep .sp-node.resolved circle { fill: var(--match-bg); stroke: var(--match); stroke-width: 3; }
+.sp-graph-live.sp-dep .sp-node.current circle { stroke: var(--vesper); stroke-width: 3; }
+.sp-graph-live.sp-dep .sp-node.current:not(.waiting):not(.base):not(.resolved) circle { fill: var(--vesper-bg); }
+.sp-graph-live .sp-val { fill: var(--ink); font-family: var(--mono); font-size: 11px; paint-order: stroke; stroke: var(--code-bg); stroke-width: 4px; }
+.sp-graph-live .sp-hit { fill: var(--claude); font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; }
+.sp-dep-unused { font-size: var(--fs-sm); margin: 6px 0 0; }
+#scratch-text { flex: 1; min-width: 0; font-family: var(--mono); font-size: var(--fs-sm); }
+.sp-textprev { margin: 6px 0 0; padding: 8px; background: var(--code-bg); color: var(--code-ink); border-radius: var(--r-sm); font-family: var(--mono); font-size: var(--fs-xs); white-space: pre; overflow-x: auto; }
 /* sp25 (fix F1): the "past the end" marker after the last box at an IndexError step. Existing tokens only. */
 .sp-past { display: flex; flex-direction: column; align-items: center; min-width: 40px; padding: 4px 0; position: relative; z-index: 1; }
 .sp-past-box { min-width: 40px; min-height: 40px; display: flex; align-items: center; justify-content: center; border: 2px dashed var(--split); border-radius: var(--r-sm); color: var(--split); font-family: var(--mono); }

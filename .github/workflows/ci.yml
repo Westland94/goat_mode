@@ -42,6 +42,9 @@ jobs:
       - run: node devices.smoke.js
         env:
           PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
+      - run: node graphdeps.smoke.js
+        env:
+          PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
       - run: node editor.smoke.js
         env:
           PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
