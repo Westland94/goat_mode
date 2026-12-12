@@ -70,9 +70,11 @@
         <button type="button" class="btn ghost" id="type-string" data-type="string" role="radio" aria-checked="false">String</button>
         <button type="button" class="btn ghost" id="type-dict" data-type="dict" role="radio" aria-checked="false">Dict</button>
         <button type="button" class="btn ghost" id="type-graph" data-type="graph" role="radio" aria-checked="false">Graph</button>
+        <button type="button" class="btn ghost" id="type-text" data-type="text" role="radio" aria-checked="false">Text</button>
       </div>
       <div class="sp-input-row mt">
         <input type="text" id="scratch-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Input" placeholder="e.g. 3, 1, 4, 1, 5">
+        <textarea id="scratch-text" rows="6" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Text input" placeholder="Paste your puzzle input here" hidden></textarea>
         <button type="button" class="btn" id="scratch-parse">Show it</button>
       </div>
       <p id="scratch-help" class="muted sp-help">List: values separated by commas — e.g. 3, 1, 4 or 'a', 'b' or True, None — or a Python list like [[1, 2], [3]]</p>
@@ -81,6 +83,10 @@
 
     <section id="scratch-stage" class="card sp-stage" aria-label="Stage">
       <h3>The structure</h3>
+      <div id="scratch-graph-pickrow" class="sp-graph-pickrow" hidden>
+        <label for="scratch-graph-pick" class="muted">Draw as a graph:</label>
+        <select id="scratch-graph-pick" class="sp-speed"><option value="">— pick a dict —</option></select>
+      </div>
       <div id="scratch-render" aria-live="polite"><p class="muted" id="scratch-empty">Your structure will appear here.</p></div>
     </section>
 

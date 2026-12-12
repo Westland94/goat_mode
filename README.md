@@ -15,7 +15,7 @@ This repo is edited directly. Any sync of `app/` from another repo is not part o
 | `index.html` | The app page (lessons + arena). Loads `style.css`, Montserrat from Google Fonts, `shim/goat-shim.mjs`, `editor-keys.js`, then `app.js` |
 | `app.js` | The app |
 | `scratch.html` | The Scratch Pad page. Loads `style.css`, Montserrat from Google Fonts, then `editor-keys.js` and `scratch.js` (both deferred, in that order); the shim is imported on first use |
-| `scratch.js` | The Scratch Pad's script |
+| `scratch.js` | The Scratch Pad's script. Input types: List, String, Dict, Graph, Text (multi-line puzzle input). After a run, "Draw as a graph" draws any dict whose values mention its own keys as a dependency graph that follows your recursion |
 | `editor-keys.js` | Python-friendly keys for the code editors (Tab, Enter, Backspace indent; undoable; Esc then Tab leaves), used by `index.html` and `scratch.html` |
 | `stage.html` | The stage page: a problem's kit scene (Rive), or "watch your run" replays drawn in SVG |
 | `style.css` | Styles (used by `index.html` and `scratch.html`) |
@@ -71,6 +71,7 @@ Then open `http://127.0.0.1:8000/` (or `/scratch.html`). The first load takes a 
   - `node isolation.smoke.js`: user code can't change the grader or later runs.
   - `node lessons.smoke.js`: LeetCode problems say how they're judged; a printed tuple matches an expected list.
   - `node devices.smoke.js`: the stage's Counter / defaultdict / OrderedDict cards, deques and tuples, grids, sets (`SHOTS=<dir>` saves screenshots).
+  - `node graphdeps.smoke.js`: the Text input (multi-line puzzle text) and "Draw as a graph": a picked dict drawn in layers, following the recursion (waiting calls gray, base cases green, resolved values, cache hits) (`SHOTS=<dir>` saves screenshots).
   - `node editor.smoke.js`: the code editors' Tab / Shift+Tab / Enter / Backspace, undo, Esc then Tab, Ctrl+Enter.
   - `node layout.smoke.js`: the Scratch Pad layout at 1280×720, 1440×900 and 390×844 (`SHOTS=<dir>` saves screenshots).
   - `node mechanics.smoke.js`: Scratch Pad run mechanics (boot status, Stop, Play speed, keyboard stepping, slow runs).

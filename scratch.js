@@ -6,12 +6,16 @@
       const CAP = 25;
       const $ = (id) => document.getElementById(id);
       const types = [...document.querySelectorAll('#scratch-types [data-type]')];
-      const PLACEHOLDER = { list: 'e.g. 3, 1, 4, 1, 5', string: 'e.g. racecar', dict: 'Dicts come from your code', graph: 'e.g. 1->2, 2->3, 3-4, 5' };
+      const PLACEHOLDER = { list: 'e.g. 3, 1, 4, 1, 5', string: 'e.g. racecar', dict: 'Dicts come from your code', graph: 'e.g. 1->2, 2->3, 3-4, 5', text: 'Paste your puzzle input here' };
       // Scratch S5: the graph format — from->to (one way), a-b (both ways) or a lone node, separated by commas. This line is the help.
       const HELP = { list: 'List: values separated by commas — e.g. 3, 1, 4 or \'a\', \'b\' or True, None — or a Python list like [[1, 2], [3]]',
         string: 'String: just type the text — e.g. racecar',
         dict: 'Dict: no input to paste — dicts come from your code, and you\'ll see them when you run it.',
-        graph: 'Graph: from->to (one way), a-b (both ways) or a lone node, separated by commas; nodes are numbers or names — e.g. 1->2, 2->3, 3-4, 5' };
+        graph: 'Graph: from->to (one way), a-b (both ways) or a lone node, separated by commas; nodes are numbers or names — e.g. 1->2, 2->3, 3-4, 5',
+        text: 'Text: paste a puzzle input (many lines are fine) — it becomes text = """…""" at the top of your code. Parse it into a dict, Run, then pick that dict under "Draw as a graph".' };
+      const TEXT_CAP = 20000;
+      // a Python triple-quoted literal holding exactly t: backslashes doubled, any """ broken up, a trailing " escaped
+      const tripleStr = (t) => '"""' + t.replace(/\\/g, '\\\\').replace(/"""/g, '\\"\\"\\"').replace(/"$/, '\\"') + '"""';
       const NODE_CAP = 14, NAME = /^[A-Za-z_][A-Za-z0-9_]*$/, INT_NODE = /^(0|[1-9][0-9]*)$/;
       const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
       // a Python int/float literal: 3, -2, 0.5, .5, 1e3, -2.5E-3. "007" stays a string (Python rejects it as a number).
@@ -161,7 +165,14 @@
           const def = `graph = {${nodes.map((n) => `${nodeRepr(n)}: [${adj[n].map(nodeRepr).join(', ')}]`).join(', ')}}`;
           return { type, name: 'graph', nodes, edges, definition: def };
         }
-        return { error: 'Dicts come from your code — there\'s no input to paste. Pick List, String or Graph to paste an input.' };
+        if (type === 'text') {
+          const t = raw.replace(/\r\n?/g, '\n').replace(/\n$/, '');
+          if (!t.trim()) return { error: 'Paste some text — like your puzzle input.' };
+          if (t.length > TEXT_CAP) return { error: `That's ${t.length.toLocaleString()} characters — the Scratch Pad takes up to ${TEXT_CAP.toLocaleString()}. Paste the example input instead, or trim it.` };
+          const lines = t.split('\n');
+          return { type, name: 'text', lines, definition: `text = ${tripleStr(t)}` };
+        }
+        return { error: 'Dicts come from your code — there\'s no input to paste. Pick List, String, Graph or Text to paste an input.' };
       }
       // the kit-132 graph device's layout rule (stage.html makePlayer, no authored positions): first-seen order on a
       // circle, the first node at the top, clockwise; directed edges as lines with a head dot at the target end
@@ -193,6 +204,11 @@
         box.replaceChildren();
         if (res.error) { fix.textContent = res.error; fix.hidden = false; return; }   // render nothing on bad input
         fix.hidden = true; fix.textContent = '';
+        if (res.type === 'text') {
+          const pre = el('pre', 'sp-textprev', res.lines.slice(0, 6).join('\n') + (res.lines.length > 6 ? '\n…' : '')); pre.id = 'scratch-textprev';
+          box.append(el('p', 'muted', `${res.name} — ${res.lines.length} line${res.lines.length === 1 ? '' : 's'}`), pre);
+          return;
+        }
         if (res.type === 'graph') {
           box.append(el('p', 'muted', `${res.name} — ${res.nodes.length} node${res.nodes.length === 1 ? '' : 's'}, ${res.edges.length} edge${res.edges.length === 1 ? '' : 's'}`), renderGraph(res));
           return;
@@ -220,6 +236,14 @@
         }
         return d;
       }
+      // `name = """…` (or '''): the line where that literal closes, if it opens on line k and closes later; else null
+      function tripleEnd(lines, k) {
+        const m = lines[k].match(/=\s*[rbuRBU]{0,2}("""|''')/); if (!m) return null;
+        const q = m[1], rest = lines[k].slice(m.index + m[0].length);
+        if (rest.includes(q)) return null;   // opens and closes on the same line
+        for (let j = k + 1; j < lines.length; j++) if (lines[j].includes(q)) return j;
+        return null;
+      }
       function editCode(a, b, text) {
         const ta = $('scratch-code'), back = document.activeElement;
         ta.focus({ preventScroll: true }); ta.setSelectionRange(a, b);
@@ -239,6 +263,7 @@
             let end = k, depth = bracketDepth(lines[k]);
             while (depth > 0 && end + 1 < lines.length) depth += bracketDepth(lines[++end]);
             if (depth > 0) end = k;   // never closes: just the one line
+            const tq = tripleEnd(lines, k); if (tq !== null) end = tq;   // a """…""" literal over several lines
             a = k ? lines.slice(0, k).join('\n').length + 1 : 0;
             b = a + lines.slice(k, end + 1).join('\n').length;
             text = def; msg = `Updated line ${k + 1}: ${def}`;
@@ -249,8 +274,9 @@
         return msg;
       }
       const current = () => document.body.dataset.scratchType || 'list';
+      const inputText = () => (current() === 'text' ? $('scratch-text').value : $('scratch-input').value);
       const go = () => {
-        const res = parse(current(), $('scratch-input').value);
+        const res = parse(current(), inputText());
         if (!res.error && window.scratchRun) clearRunView();   // a new structure: the run's stage would no longer match it
         render(res);
         if (!res.error) status(putDefinition(res));
@@ -258,9 +284,12 @@
       $('scratch-parse').addEventListener('click', go);
       $('scratch-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
       $('scratch-input').addEventListener('paste', () => setTimeout(go, 0));
+      $('scratch-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
+      $('scratch-text').addEventListener('paste', () => setTimeout(go, 0));
       // Tab / Enter / Backspace indent like a Python editor, undoably; Esc then Tab leaves; Ctrl/Cmd+Enter runs (editor-keys.js)
       attachPythonKeys($('scratch-code'), { onRun: () => $('ctl-run').click() });
-      const reset = (type) => { lastShown = null; $('scratch-input').value = ''; $('scratch-input').placeholder = PLACEHOLDER[type]; $('scratch-fixit').hidden = true; $('scratch-help').textContent = HELP[type];
+      const reset = (type) => { lastShown = null; $('scratch-input').value = ''; $('scratch-text').value = ''; $('scratch-input').placeholder = PLACEHOLDER[type];
+        $('scratch-input').hidden = type === 'text'; $('scratch-text').hidden = type !== 'text'; $('scratch-fixit').hidden = true; $('scratch-help').textContent = HELP[type];
         $('scratch-render').replaceChildren(Object.assign(el('p', 'muted', 'Your structure will appear here.'), { id: 'scratch-empty' })); };
       for (const b of types) b.addEventListener('click', () => {
         for (const o of types) { o.className = o === b ? 'btn' : 'btn ghost'; o.setAttribute('aria-checked', String(o === b)); }
@@ -898,7 +927,7 @@
         const run = window.scratchRun; if (!run || !run.dict) return;
         const D = run.dict, f = D.frames[k], box = $('scratch-render');
         const prev = $('scratch-dict'); if (prev) prev.remove();
-        if (!run.list && current() === 'dict') box.replaceChildren();   // the Dict type: the cards are the whole stage
+        if (!run.list && !run.dep && current() === 'dict') box.replaceChildren();   // the Dict type: the cards are the whole stage
         // (String / no-paste: the cards sit under whatever the stage shows; List: under the live boxes)
         const sec = el('div', 'sp-dict'); sec.id = 'scratch-dict'; sec.dataset.name = D.name; sec.dataset.step = k;
         const head = el('p', 'muted'); head.id = 'scratch-dict-head';
@@ -1091,6 +1120,190 @@
           if (Math.abs(from - to) > 0.001) c.animate([{ fillOpacity: from }, { fillOpacity: to }], { duration: dur, easing, id: 'sp-motion' });
         }
       }
+      // ---- Dependency graphs (AoC-style "X is defined from Y and Z"): a dict you pick under "Draw as a graph", whose
+      // values MENTION other keys of the same dict (inside tuples, lists, strings — any shape). Edges: key → each key its
+      // value mentions. The view follows your recursion from the stored stream only (no re-run):
+      //   waiting  — a node passed as an argument to a call that is still on the call stack (run.stacks[k]): gray
+      //   resolved — that call returned (run.returns[k]); its return value is shown under the node
+      //   base     — resolved and its rule mentions no other key: green
+      //   reused   — a later call on an already-resolved node that returned without calling on any other node (a cache
+      //              hit); a later call that DID recurse again is "again" (recomputed: no memo)
+      // Roots are the nodes of the outermost such calls; only what they can reach is drawn, in layers (the root at the
+      // top, base cases at the bottom). The rest is listed as not needed.
+      const GRAPH_PICK_KEY = 'goat-scratch-graph', DEP_CAP = 20;
+      let graphPick = null;
+      try { graphPick = localStorage.getItem(GRAPH_PICK_KEY) || null; } catch { /* storage blocked */ }
+      function valueTokens(repr) {   // the quoted strings and bare ints anywhere in a value repr, as reprs
+        const out = [];
+        for (let i = 0; i < repr.length; i++) {
+          const c = repr[i];
+          if (c === "'" || c === '"') {
+            let j = i + 1; for (; j < repr.length; j++) { if (repr[j] === '\\') { j++; continue; } if (repr[j] === c) break; }
+            out.push(repr.slice(i, j + 1)); i = j; continue;
+          }
+          if (/[-0-9]/.test(c) && !/[\w.]/.test(repr[i - 1] || '')) {
+            const m = repr.slice(i).match(/^-?[0-9]+(?![\w.])/); if (m) { out.push(m[0]); i += m[0].length - 1; }
+          }
+        }
+        return out;
+      }
+      function mentionAdjacency(repr) {   // a dict-like repr → Map(key repr → [key reprs its value mentions]); null otherwise
+        const d = dictLike(repr); if (!d) return null;
+        const keys = new Set(d.entries.map(([key]) => key)), m = new Map();
+        for (const [key, val] of d.entries) m.set(key, [...new Set(valueTokens(val).filter((t) => t !== key && keys.has(t)))]);
+        return m;
+      }
+      function graphCandidates(run) {   // dicts at the last step whose values mention their own keys
+        const last = run.steps.length ? (run.steps[run.steps.length - 1].after || {}) : {};
+        return dictNames(run).filter((n) => { const m = mentionAdjacency(last[n]); return !!m && [...m.values()].some((v) => v.length); });
+      }
+      function layeredLayout(nodes, kidsOf, firsts) {   // longest-path layers + one barycenter pass; null on a cycle
+        const inSet = new Set(nodes), kids = (n) => (kidsOf.get(n) || []).filter((x) => inSet.has(x));
+        const indeg = new Map(nodes.map((n) => [n, 0]));
+        for (const n of nodes) for (const c of kids(n)) indeg.set(c, indeg.get(c) + 1);
+        const q = nodes.filter((n) => indeg.get(n) === 0), topo = [];
+        while (q.length) { const n = q.shift(); topo.push(n); for (const c of kids(n)) { indeg.set(c, indeg.get(c) - 1); if (!indeg.get(c)) q.push(c); } }
+        if (topo.length < nodes.length) return null;
+        const layer = new Map(nodes.map((n) => [n, 0]));
+        for (const n of topo) for (const c of kids(n)) layer.set(c, Math.max(layer.get(c), layer.get(n) + 1));
+        const rows = []; for (const n of nodes) (rows[layer.get(n)] = rows[layer.get(n)] || []).push(n);
+        const rank = (n) => { const i = firsts.indexOf(n); return i === -1 ? firsts.length + nodes.indexOf(n) : i; };
+        const xAt = new Map(), parents = new Map(nodes.map((n) => [n, []]));
+        for (const n of nodes) for (const c of kids(n)) parents.get(c).push(n);
+        rows.forEach((row, L) => {
+          const bary = (n) => { const ps = parents.get(n).filter((p) => xAt.has(p)); return ps.length ? ps.reduce((s, p) => s + xAt.get(p), 0) / ps.length : null; };
+          if (L === 0) row.sort((a, b) => rank(a) - rank(b));
+          else row.sort((a, b) => { const x = bary(a), y = bary(b); return x !== null && y !== null && x !== y ? x - y : rank(a) - rank(b); });
+          row.forEach((n, i) => xAt.set(n, (i + 0.5) / row.length));
+        });
+        const ROW = 80, W = Math.max(440, Math.max(...rows.map((r) => r.length)) * 96), H = 34 + (rows.length - 1) * ROW + 54, pos = {};
+        rows.forEach((row, L) => row.forEach((n) => { pos[n] = [W * xAt.get(n), 30 + L * ROW]; }));
+        return { pos, W, H, rows: rows.length };
+      }
+      function buildDepFrames(run, name) {
+        const adjs = run.steps.map((st) => mentionAdjacency((st.after || {})[name]));
+        const order = [], union = new Map();
+        for (const m of adjs) if (m) for (const [a, outs] of m) {
+          if (!union.has(a)) { union.set(a, []); order.push(a); }
+          for (const b of outs) if (!union.get(a).includes(b)) union.get(a).push(b);
+        }
+        const isNode = (r) => union.has(r), outDeg = (n) => (union.get(n) || []).length;
+        const nodeArg = (fr) => { const a = fr && (fr.args || []).find(([, v]) => isNode(v)); return a ? a[1] : null; };
+        const model = [], roots = [], resolved = new Map(), hits = new Map(), again = new Map(), stacks = run.stacks || [];
+        let hitTotal = 0, events = 0, capped = false;
+        const frames = run.steps.map((st, k) => {
+          const S = stacks[k], d = S ? S.depth : 1;
+          while (model.length > d) model.pop();   // guard: the returns below normally keep the model in step
+          while (model.length < d) {
+            const lvl = model.length + 1, n = lvl === 1 ? null : nodeArg(S && S.frames[d - lvl]);
+            if (n) { const parent = [...model].reverse().find((r) => r.node); if (parent) parent.child = true; else if (!roots.includes(n)) roots.push(n); }
+            model.push({ node: n, child: false });
+          }
+          const chain = model.filter((r) => r.node).map((r) => r.node);
+          const m = adjs[k], newly = [], hitNow = [];
+          for (const ret of (run.returns || {})[k] || []) {
+            const rec = model.pop(); if (!rec || !rec.node) continue;
+            const n = rec.node;
+            if (!resolved.has(n)) { resolved.set(n, ret.value); newly.push(n); }
+            else if (rec.child) again.set(n, (again.get(n) || 0) + 1);
+            else if (outDeg(n) > 0) { hits.set(n, (hits.get(n) || 0) + 1); hitTotal += 1; hitNow.push(n); }
+          }
+          const f = { present: m ? [...m.keys()] : [], edges: m ? [...m].flatMap(([a, outs]) => outs.map((b) => `${a}>${b}`)) : [],
+            chain, cur: chain.length ? chain[chain.length - 1] : null, resolved: Object.fromEntries(resolved), newly, hitNow,
+            hits: Object.fromEntries(hits), again: Object.fromEntries(again), hitTotal, animate: false };
+          const n = newly.length + hitNow.length;
+          if (!capped && events + n <= EVENT_CAP) { events += n; f.animate = n > 0; } else if (n) capped = true;
+          f.cappedFrom = capped;
+          return f;
+        });
+        let drawn = order;
+        if (roots.length) {   // only what the outermost calls can reach
+          const seen = new Set(), todo = [...roots];
+          while (todo.length) { const n = todo.pop(); if (seen.has(n)) continue; seen.add(n); todo.push(...(union.get(n) || [])); }
+          drawn = order.filter((n) => seen.has(n));
+        }
+        const unused = roots.length ? order.filter((n) => !drawn.includes(n)) : [];
+        const edgeOrder = drawn.flatMap((a) => (union.get(a) || []).filter((b) => drawn.includes(b)).map((b) => [a, b]));
+        const layout = drawn.length <= DEP_CAP ? layeredLayout(drawn, union, roots) : null;
+        return { name, order: drawn, unused, roots, edgeOrder, union, frames, layout, cyclic: drawn.length <= DEP_CAP && !layout,
+          memoDecorator: /@\s*(?:functools\.)?(?:cache|lru_cache)\b/.test(run.code || '') };
+      }
+      function circleLayout(nodes) {
+        const W = 400, H = 340, CX = 200, CY = 160, RAD = 118, pos = {};
+        nodes.forEach((n, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / Math.max(1, nodes.length); pos[n] = [CX + RAD * Math.cos(a), CY + RAD * Math.sin(a)]; });
+        return { pos, W, H };
+      }
+      const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + '…' : t);
+      function drawDepGraph(k) {
+        const run = window.scratchRun; if (!run || !run.dep) return;
+        const D = run.dep, f = D.frames[k], box = $('scratch-render'), keep = $('scratch-dict');
+        const head = el('p', 'muted'); head.id = 'scratch-dep-head';
+        if (D.order.length > DEP_CAP) { overCap(head, D.name, D.order.length, DEP_CAP, 'needed node'); box.replaceChildren(head); if (keep) box.append(keep); return; }
+        const L = D.layout || circleLayout(D.order), pos = L.pos, R = 22, NS = 'http://www.w3.org/2000/svg';
+        const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`); svg.setAttribute('class', 'sp-graph sp-graph-live sp-dep');
+        svg.id = 'scratch-depgraph'; svg.dataset.step = k; svg.dataset.layout = D.layout ? 'layered' : 'circle';
+        const mk = (tag, attrs, parent = svg) => { const n = document.createElementNS(NS, tag); for (const [a, v] of Object.entries(attrs)) n.setAttribute(a, v); parent.append(n); return n; };
+        const present = new Set(f.present), live = new Set(f.edges), an = f.animate;
+        const onChain = new Set(f.chain.slice(1).map((n, i) => `${f.chain[i]}>${n}`));
+        const gE = mk('g', { class: 'sp-edges' }), gN = mk('g', { class: 'sp-nodes' });
+        for (const [a, b] of D.edgeOrder) {
+          const e = `${a}>${b}`, [x1, y1] = pos[a], [x2, y2] = pos[b];
+          const cls = ['sp-edge', live.has(e) ? '' : 'pending', onChain.has(e) ? 'walked' : ''].filter(Boolean).join(' ');
+          const dd = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / dd, uy = (y2 - y1) / dd;
+          mk('line', { x1: x1 + ux * (R + 3), y1: y1 + uy * (R + 3), x2: x2 - ux * (R + 3), y2: y2 - uy * (R + 3), class: cls, 'data-edge': e }, gE);
+          mk('circle', { cx: x2 - ux * (R + 7), cy: y2 - uy * (R + 7), r: 4, class: 'sp-head' + (live.has(e) ? '' : ' pending') }, gE);
+        }
+        const waiting = new Set(f.chain);
+        for (const n of D.order) {
+          const done = n in f.resolved, base = done && !(D.union.get(n) || []).length;
+          const cls = ['sp-node', present.has(n) ? '' : 'pending', waiting.has(n) && !done ? 'waiting' : '', base ? 'base' : done ? 'resolved' : '',
+            f.cur === n ? 'current' : '', an && (f.newly.includes(n) || f.hitNow.includes(n)) ? 'added' : ''].filter(Boolean).join(' ');
+          const [x, y] = pos[n], g = mk('g', { class: cls, 'data-node': nodeLabel(n), 'data-motion': `dep:${nodeLabel(n)}` }, gN);
+          mk('circle', { cx: x, cy: y, r: R }, g);
+          const t = mk('text', { x, y: y + 4, 'text-anchor': 'middle', class: 'sp-label sp-in' }, g); t.textContent = clip(nodeLabel(n), 7);
+          if (done) { const v = mk('text', { x, y: y + R + 14, 'text-anchor': 'middle', class: 'sp-val', 'data-value': nodeLabel(n) }, g); v.textContent = clip(noAddress(f.resolved[n]), 18); }
+          const h = f.hits[n] || 0, ag = f.again[n] || 0;
+          if (h) { const b = mk('text', { x: x + R + 2, y: y - R + 2, class: 'sp-hit', 'data-hits': h }, g); b.textContent = `×${h} reused`; }
+          else if (ag) { const b = mk('text', { x: x + R + 2, y: y - R + 2, class: 'sp-badge', 'data-again': ag }, g); b.textContent = `×${ag} again`; }
+        }
+        const gT = mk('g', { class: 'sp-tokens' });
+        if (f.cur && pos[f.cur]) mk('circle', { cx: pos[f.cur][0], cy: pos[f.cur][1], r: R + 5, class: 'sp-token', 'data-token': nodeLabel(f.cur) }, gT);
+        const lbl = (n) => nodeLabel(n);
+        const doing = f.cur ? ` · resolving ${lbl(f.cur)}${f.chain.length > 1 ? ` (waiting: ${f.chain.map(lbl).join(' → ')})` : ''}` : '';
+        head.textContent = `${D.name} — ${plural(f.present.length, 'node')}${D.roots.length ? ` · ${D.order.length} needed` : ''} · step ${k + 1}${doing}`
+          + ` · ${plural(f.hitTotal, 'cache hit')}` + (D.memoDecorator ? ' (@cache hits skip Python, so they don\'t show)' : '')
+          + (D.cyclic ? ' · has a cycle, drawn as a circle' : '') + (f.cappedFrom ? ' · animations off (400-event cap)' : '');
+        const parts = [head, svg];
+        if (D.unused.length) { const u = el('p', 'muted sp-dep-unused', `Not needed for ${D.roots.map(lbl).join(', ')}: ${D.unused.map(lbl).join(', ')}`); u.id = 'scratch-dep-unused'; parts.push(u); }
+        box.replaceChildren(...parts); if (keep) box.append(keep);
+        graphMotion(D, { cur: f.cur, visited: [], counts: {} }, pos, svg);
+      }
+      // the picker: lists this run's candidate dicts; the pick is kept by name (this page and later visits)
+      function applyDepPick(run) {
+        run.depCache = run.depCache || {};
+        const name = graphPick && (run.graphCands || []).includes(graphPick) ? graphPick : null;
+        run.dep = name ? (run.depCache[name] || (run.depCache[name] = buildDepFrames(run, name))) : null;
+        run.dictNames = (run.allDictNames || []).filter((n) => !(run.dep && n === run.dep.name));
+        if (run.dict && run.dep && run.dict.name === run.dep.name) run.dict = null;
+        if (!run.dict && run.dictNames.length) run.dict = dictFrames(run, run.dictNames[0]);
+      }
+      function refreshGraphPicker(run) {
+        run.graphCands = graphCandidates(run).filter((n) => n !== run.graphOwn);
+        const row = $('scratch-graph-pickrow'), sel = $('scratch-graph-pick');
+        sel.replaceChildren(Object.assign(document.createElement('option'), { value: '', textContent: '— pick a dict —' }),
+          ...run.graphCands.map((n) => Object.assign(document.createElement('option'), { value: n, textContent: n })));
+        sel.value = graphPick && run.graphCands.includes(graphPick) ? graphPick : '';
+        row.hidden = !run.graphCands.length;
+        applyDepPick(run);
+      }
+      $('scratch-graph-pick').addEventListener('change', () => {
+        graphPick = $('scratch-graph-pick').value || null;
+        try { if (graphPick) localStorage.setItem(GRAPH_PICK_KEY, graphPick); else localStorage.removeItem(GRAPH_PICK_KEY); } catch { /* storage blocked */ }
+        const run = window.scratchRun; if (!run) return;
+        const had = !!run.dep; applyDepPick(run);
+        if (had && !run.dep) stageBack();   // the graph goes; the other devices draw over the stage as usual
+        showStep(run.current);
+      });
       // ---- Scratch S13: the call-stack strip. The worker records the stack at every step (routes.py _stack_recorder:
       // run.stacks[k] = {depth, frames: innermost first}) and the calls that RETURN after step k (run.returns[k],
       // innermost first, with their values). Step k shows the stack as line k runs: the current frame on top and
@@ -1268,8 +1481,8 @@
         const head = `Step ${k + 1} of ${run.steps.length} · ${what}` + (isErr ? (run.recursion ? ' · the calls piled up too deep here' : ` · ${run.errorStep.kind} here`) : '') + (k === run.steps.length - 1 && run.stopped === 'step_limit' ? ' · stopped at the step limit' : '') + (k === run.steps.length - 1 && run.stopped === 'time_limit' ? ' · stopped at the time limit' : '');
         body.replaceChildren(el('p', 'muted', head), names.length ? list : el('p', 'muted', 'No variables yet.'));
         const motionFirst = motionSnapshot();   // anim-1: measure before the new frame
-        drawList(k);
-        drawGraph(k);  // S12
+        if (run.dep) drawDepGraph(k);   // a picked dependency graph takes the stage
+        else { drawList(k); drawGraph(k); }  // S12
         drawDict(k);   // S11
         drawStack(k);  // S13
         drawOutput(k); // sp24
@@ -1301,6 +1514,10 @@
         $('scratch-vars-body').replaceChildren(el('p', 'muted', 'Run your code to see every variable, step by step.'));
         $('scratch-stackwrap').replaceChildren();   // S13
         $('scratch-output').hidden = true; $('scratch-stdout').textContent = '';   // sp24: no stale output after Stop / Edit / a new Run
+        $('scratch-graph-pickrow').hidden = true;
+        stageBack();
+      }
+      function stageBack() {
         if (lastShown) render(lastShown);   // S9: the stage goes back to the pasted structure (never touches the editor)
         else { const p = el('p', 'muted', 'Your structure will appear here.'); p.id = 'scratch-empty'; $('scratch-render').replaceChildren(p); }   // no paste: never the last run's device
       }
@@ -1368,7 +1585,8 @@
           // so the first request uses a guess from the code text (the first top-level `name = [ / ' / "` line); if the
           // trace then promotes a different name, the same code is traced once more with that name.
           const ty = current(), pasted = lastShown && lastShown.type === ty && (ty === 'list' || ty === 'string' || ty === 'graph') ? lastShown.name : null;
-          const guess = pasted || (ty === 'graph' ? 'graph' : staticGuess(code));
+          // Text: the pasted text is the program's input, not a structure to draw — no list/string device (dicts and the graph picker still work)
+          const guess = ty === 'text' ? null : pasted || (ty === 'graph' ? 'graph' : staticGuess(code));
           const ask = async (name) => {
             inFlight += 1;
             try { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code }, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; }
@@ -1378,7 +1596,7 @@
           // the pasted name is used only if the run binds it at the top level; code that renames it (`arr = [...]`)
           // gets the promoted variable instead, and code that uses neither gets an empty stage, never the stale paste
           const usesPasted = !!pasted && r.ok && boundAtTop(res, pasted);
-          if (r.ok && !usesPasted && ty !== 'graph') {
+          if (r.ok && !usesPasted && ty !== 'graph' && ty !== 'text') {
             const promoted = promote(res, code);
             if (promoted && promoted !== guess) { [r, res] = await ask(promoted); }
             structure = promoted || pasted;
@@ -1404,6 +1622,9 @@
           // between them. The graph device's own graph is not one of them.
           window.scratchRun.dictNames = dictNames(window.scratchRun).filter((nm) => !(structure && current() === 'graph' && nm === structure));
           window.scratchRun.dict = window.scratchRun.dictNames.length ? dictFrames(window.scratchRun, window.scratchRun.dictNames[0]) : null;
+          window.scratchRun.allDictNames = window.scratchRun.dictNames;
+          window.scratchRun.graphOwn = structure && current() === 'graph' ? structure : null;   // already drawn by the Graph device
+          refreshGraphPicker(window.scratchRun);   // "Draw as a graph": a dict whose values mention its own keys
           if (structure && current() === 'graph') {   // S12: the graph device (the dict device skips the graph itself)
             window.scratchRun.graph = buildGraphFrames(window.scratchRun, structure, res, usesPasted && lastShown && lastShown.type === 'graph' ? lastShown.nodes.map(nodeRepr) : []);
           } else if (structure) {
