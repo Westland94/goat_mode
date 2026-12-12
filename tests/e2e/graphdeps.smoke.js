@@ -77,6 +77,11 @@ function bigInput() {
   return { text: lines.join('\n'), lines: lines.length, needed: Object.keys(memo).length, answer: `(${p[0]}, ${p[1]})` };
 }
 
+// a learner's solver: rules in `unknown`, answers in `known`, a recursive solve_parents (returns None, writes known)
+const KNOWN_UNKNOWN = "d = text.split('\\n')\nknown = {}\nshove = []\nunknown = {}\n\nfor path in d:\n  path = path.split(' ')\n  node = path[0]\n  if path[2] == 'at':\n    coords = path[3].split(',')\n    x = int(coords[0])\n    y = int(coords[1])\n    known[node] = [x,y]\n  elif path[2] == 'between':\n    if path[3] in known and path[5] in known:\n      #find mid point\n      x_prime = int((known[path[3]][0] + known[path[5]][0])/2)\n      y_prime = int((known[path[3]][1] + known[path[5]][1])/2)\n      known[node] = [x_prime,y_prime]\n    else:\n      unknown[node] = [path[3],path[5],None,None]\n  elif path[3] == 'from':\n      coords = path[2].replace('+','').split(',')\n      x_prime = int(coords[0])\n      y_prime = int(coords[1])\n      if path[4] in known:\n        known[node] = [known[path[4]][0] + x_prime,known[path[4]][1] + y_prime]\n      else:\n        unknown[node] = [path[4],None,x_prime,y_prime]\n\ndef solve_parents(parent_data,current):\n  p1,p2,xp,yp = parent_data\n\n  if p1 in known:\n    if p2 in known:\n      known[current] = [int((known[p1][0] + known[p2][0])/2),int((known[p1][1] + known[p2][1])/2)]\n    elif p2 == None:\n      known[current] = [known[p1][0] + xp,known[p1][1] + yp]\n    else:\n      solve_parents(unknown[p2],p2)\n\n  elif p1 not in known:\n    if p2 in known:\n      solve_parents(unknown[p1],p1)\n\n    elif p2 == None:\n      solve_parents(unknown[p1],p1)\n    else:\n      solve_parents(unknown[p1],p1)\n      solve_parents(unknown[p2],p2)\n\n  return \n\n \n\nres = solve_parents(unknown['SHOVEL'],'SHOVEL')\n";
+// a 25-line generated test input (solvable; GKA is between YI, solved while parsing, and JG)
+const TEST25 = "LWYHS is between YI and XIX\nXL is at 14855,12044\nLD is at 10570,6989\nDYM is between QC and XIX\nJG is between QSC and TLIEF\nXNFFH is at 1841,2817\nGMGSX is -300,+0 from BMPEA\nQC is between YI and GKA\nAM is between GKA and CMGUY\nXIX is between KZBG and BMPEA\nVJF is between JG and LWYHS\nXM is at 3775,12525\nBMPEA is -186,+0 from KZBG\nSHOVEL is between CMGUY and XIX\nKZBG is between QOTC and QSC\nQSC is between XNFFH and XM\nHOI is +14,+0 from GMGSX\nCMGUY is -152,+0 from GKA\nTLIEF is at 12086,1105\nGKA is between YI and JG\nIR is between CMGUY and QC\nYI is between QSC and TLIEF\nWM is between QC and XIX\nBZ is -177,+0 from LWYHS\nQOTC is at 6472,10081";
+
 async function runCode(page) {
   await page.click('#ctl-run');
   await page.waitForFunction(() => !document.getElementById('ctl-run').disabled
@@ -187,6 +192,44 @@ const shot = async (page, name) => { if (!SHOTS) return; await page.waitForTimeo
     await runCode(page); await last(page); g = await graph(page);
     check(g && g.nodes.B.again === '×1 again' && !g.nodes.B.hit, 'without a memo, B is computed again', g && g.nodes.B);
 
+    // ---- a solver that keeps rules in `unknown` and answers in `known` (a learner's own shape, bug included):
+    // parents solved while parsing live only in `known` and must still be drawn; `known` drives "resolved"
+    await page.click('#type-text');
+    await page.fill('#scratch-code', '');
+    await page.fill('#scratch-text', TEXT);
+    await page.click('#scratch-parse');
+    code = await page.inputValue('#scratch-code');
+    await page.fill('#scratch-code', code.trimEnd() + '\n' + KNOWN_UNKNOWN);
+    let st = await runCode(page);
+    const kuOpts = await page.evaluate(() => [...document.querySelectorAll('#scratch-graph-pick option')].map((o) => o.value));
+    check(kuOpts.includes('unknown') && !kuOpts.includes('known'), 'the picker offers unknown (its rules mention names kept in known), not known', kuOpts);
+    await page.selectOption('#scratch-graph-pick', 'unknown');
+    g = await graph(page);
+    const edgeSet = g ? g.edges.map((e) => e.replace(/'/g, '')) : [];
+    check(['SHOVEL>F', 'SHOVEL>C', 'C>D'].every((e) => edgeSet.includes(e)), 'SHOVEL shows BOTH parents (F lives only in known) and C → D', edgeSet);
+    check(g && Object.keys(g.nodes).sort().join() === 'C,D,F,SHOVEL' && g.unused === 'Not needed for SHOVEL: G', 'only what SHOVEL needs is drawn; G is not needed', g && [Object.keys(g.nodes), g.unused]);
+    await goto(page, 0); g = await graph(page);
+    check(has(g.nodes.F, 'base') && g.nodes.F.value === '[9960, 13817]' && has(g.nodes.D, 'base') && g.nodes.D.value === '[10501, 13717]', 'F and D, solved while parsing, are green with their known values from step 1', [g.nodes.F, g.nodes.D]);
+    k = await frameWhere(page, (f) => f.cur === "'C'");
+    await goto(page, k); g = await graph(page);
+    check(has(g.nodes.SHOVEL, 'waiting') && has(g.nodes.C, 'waiting') && has(g.nodes.C, 'current'), 'while solve_parents runs for C, SHOVEL and C wait (gray) and C is current', g && [g.nodes.SHOVEL.cls, g.nodes.C.cls]);
+    await last(page); g = await graph(page);
+    check(has(g.nodes.C, 'resolved') && g.nodes.C.value === '[10410, 13777]' && !g.nodes.C.hit && /· 0 cache hits/.test(g.head), 'C is resolved from known (its first call is not a cache hit)', g && [g.nodes.C, g.head]);
+    check(has(g.nodes.SHOVEL, 'returned') && g.nodes.SHOVEL.value === 'no value' && !has(g.nodes.SHOVEL, 'resolved'), 'SHOVEL returned without a value: dashed, "no value"', g && g.nodes.SHOVEL);
+    await shot(page, 'known-unknown');
+    // the 25-line test input: at GKA's call, both of its parents (YI, solved at parse, and JG) are drawn
+    await page.fill('#scratch-code', '');
+    await page.fill('#scratch-text', TEST25);
+    await page.click('#scratch-parse');
+    code = await page.inputValue('#scratch-code');
+    await page.fill('#scratch-code', code.trimEnd() + '\n' + KNOWN_UNKNOWN);
+    await runCode(page);
+    await page.selectOption('#scratch-graph-pick', 'unknown');
+    k = await frameWhere(page, (f) => f.cur === "'GKA'");
+    await goto(page, k); g = await graph(page);
+    const gka = g ? g.edges.filter((e) => e.startsWith("'GKA'>")).map((e) => e.split('>')[1].replace(/'/g, '')).sort() : [];
+    check(k >= 0 && gka.join() === 'JG,YI', 'at the GKA call, both parents YI and JG are drawn', [k, gka]);
+
     // ---- a full-size input file (~790 lines, synthetic): Load file…, setup skipped, the whole graph with zoom and pan
     const BIG = bigInput();
     await page.click('#type-text');
@@ -198,7 +241,7 @@ const shot = async (page, name) => { if (!SHOTS) return; await page.waitForTimeo
     code = await page.inputValue('#scratch-code');
     check(code.startsWith('text = """') && code.length > 20000 && (await page.textContent('#scratch-status')).includes(`${BIG.lines.toLocaleString()} lines`), 'the file loads into text = """…""" (over 20,000 characters)', (await page.textContent('#scratch-status')));
     await page.fill('#scratch-code', code.trimEnd() + '\n' + PARSE + WHERE(true) + '\nprint(where("SHOVEL"))\n');
-    let st = await runCode(page);
+    st = await runCode(page);
     if (await page.$('#scratch-more-steps')) { await page.click('#scratch-more-steps'); st = await page.waitForFunction(() => !document.getElementById('ctl-run').disabled && /^(Ran|Stopped|The|\w+Error)/.test(document.getElementById('scratch-status').textContent), null, { timeout: 120000 }).then(() => page.textContent('#scratch-status')); }
     check(/^Ran \d+ steps\. Lines 1–\d+ ran unrecorded \(setup\)/.test(st), 'the run finishes and says which setup lines ran unrecorded', st);
     const firstLine = await page.evaluate(() => window.scratchRun.steps[0].line);
