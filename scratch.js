@@ -973,8 +973,15 @@
       //               return — backtracking, shown as current but not counted as a visit.
       //   rejected  — a reassignment arrival followed, with no variable changed and no call in between, by a step
       //               on a `continue` line (`if node in seen: continue`): the pop is thrown away, not a visit.
-      //   walked    — only a call arrival walks an edge: the call step's current → the callee's current, when the
-      //               map has that edge. A pop is not a walk (the queue/stack doesn't say who put the node there).
+      //   frontier  — the worker's static frontier (routes.py _frontier): the container a current-node variable is
+      //               popped from (queue / stack / heap). f.waiting = the nodes in it at the step, in container order
+      //               (for a tuple item, its first item that is a node). Each pushed copy remembers its parent: the
+      //               current node at the push step, when the map has parent>node.
+      //   walked    — a call arrival walks the call step's current → the callee's current; a popped (and accepted)
+      //               copy walks its parent → the node; both when the map has that edge. Walked edges form the tree
+      //               (f.tree, the discovery edges so far).
+      //   states    — per node: current; waiting (in the frontier); done (arrived at, not current); found (in a seen
+      //               set, none of those). Drawn: done = the visited fill, waiting = a dashed ring, found = faint.
       //   visited   — every node arrived at so far ∪ the members of any set of nodes in scope (a seen set).
       //   revisit   — arriving at a node already arrived at: the node gets a ×N badge and the revisit mark.
       //   skipped   — a neighbour check (a step on `for nxt in graph[...]` that binds nxt — the next step is the
@@ -995,6 +1002,32 @@
         if (typeof repr !== 'string' || repr[0] !== '{' || repr[repr.length - 1] !== '}' || dictEntries(repr) !== null) return null;
         return splitTop(repr.slice(1, -1), ',').map((x) => noAddress(x.trim())).filter((x) => x !== '');
       }
+      // the frontier's items before (prev keys) and now (next keys) → {from: next index → prev index or -1 (pushed),
+      // gone: prev indices popped}. A queue / stack keeps its kept run in order: the fewest pops at either end plus
+      // pushes at either end that explain the change. A heap reorders, so it matches equal items instead.
+      function alignFrontier(prev, next, heap) {
+        const from = next.map(() => -1);
+        if (!heap) {
+          let best = null;
+          const tries = [];   // at most a few pops a step (or all of it gone); anything else falls back to matching
+          for (let a = 0; a <= Math.min(4, prev.length); a++) for (let b = 0; b <= Math.min(4, prev.length - a); b++) tries.push([a, b]);
+          tries.push([prev.length, 0]);
+          for (const [a, b] of tries) {
+            const kept = prev.slice(a, prev.length - b), cost = a + b + next.length - kept.length;
+            if (kept.length > next.length || (best && cost >= best.cost)) continue;
+            for (const p of new Set([0, next.length - kept.length])) {
+              if (kept.every((x, i) => next[p + i] === x)) { best = { a, b, p, cost, n: kept.length }; break; }
+            }
+          }
+          if (best) {
+            for (let i = 0; i < best.n; i++) from[best.p + i] = best.a + i;
+            return { from, gone: prev.map((_, i) => i).filter((i) => i < best.a || i >= prev.length - best.b) };
+          }
+        }
+        const used = new Set();
+        next.forEach((x, j) => { const i = prev.findIndex((y, i2) => y === x && !used.has(i2)); if (i !== -1) { used.add(i); from[j] = i; } });
+        return { from, gone: prev.map((_, i) => i).filter((i) => !used.has(i)) };
+      }
       function buildGraphFrames(run, G, roles, pasted) {
         const order = [...(pasted || [])], known = new Set(order), edgeOrder = [], edgeKnown = new Set();
         const adj = run.steps.map((st) => adjacency((st.after || {})[G]));
@@ -1003,7 +1036,9 @@
         const isNode = (r) => typeof r === 'string' && known.has(r);
         const curVars = (roles.index_users || []).filter((n) => n !== G), candVars = roles.loop_users || [], entry = new Set(roles.entry_lines || []);
         const loops = new Map((roles.loop_lines || []).map((l) => [l.line, l])), conts = new Set(roles.continue_lines || []);
-        const steps = run.steps;
+        const fronts = roles.frontier || [], steps = run.steps;
+        // a frontier item (a node, or a tuple / list holding one) → the node it carries, or null
+        const itemNode = (r) => { if (isNode(r)) return r; const p = seqParse(r); return p && p.kind !== 'str' ? p.items.find(isNode) || null : null; };
         const changed = (st) => { const b = st.before || {}, a = st.after || {}; for (const v of new Set([...Object.keys(b), ...Object.keys(a)])) if (b[v] !== a[v]) return true; return false; };
         // look ahead from a pop at step k: a `continue` before anything changes (or any call) means it was rejected
         const rejectedPop = (k) => {
@@ -1016,8 +1051,9 @@
         };
         const ev = [{ type: 'scene_open', title: 'Scratch Pad', job: 'your code, on the map' }];
         const nid = (n) => `node:${nodeLabel(n)}`, M = `map:${G}`;
-        const added = new Set(), addedE = new Set(), visited = new Set(), counts = new Map(), skipped = new Set();
+        const added = new Set(), addedE = new Set(), visited = new Set(), counts = new Map(), skipped = new Set(), tree = [];
         let curVar = null, prevCur = null, pending = null, rejecting = false, events = 0, capped = false;
+        let model = [], modelRepr = null, popped = null;   // the frontier's copies [{key, node, parent}] as last seen
         const skip = (a, b) => { const e = `${a}>${b}`; if (!skipped.has(e)) { skipped.add(e); ev.push({ type: 'edge_skip', map: M, from: nid(a), to: nid(b) }); } };
         const frames = run.steps.map((st, k) => {
           const after = st.after || {}, before = st.before || {}, m = adj[k], n0 = ev.length;
@@ -1031,20 +1067,47 @@
           if (!(curVar && isNode(after[curVar]))) curVar = curVars.find((v) => isNode(after[v])) || null;
           const cur = curVar ? after[curVar] : null;
           f.cur = cur;
+          // the frontier at this step: align the container's items with the copies last seen to tell pops from pushes
+          f.waiting = []; f.frontier = null;
+          const fr = fronts.find((x) => typeof after[x.var] === 'string' && seqParse(after[x.var]));
+          if (!fr) { model = []; modelRepr = null; }
+          else {
+            const items = seqParse(after[fr.var]).items, parentNow = cur || prevCur;
+            let gone = [], fresh = [];
+            if (after[fr.var] !== modelRepr) {
+              const al = alignFrontier(model.map((c) => c.key), items, fr.kind === 'heap');
+              gone = al.gone.map((i) => model[i]);
+              model = items.map((key, i) => {
+                if (al.from[i] !== -1) return model[al.from[i]];
+                const node = itemNode(key);
+                fresh.push(i);
+                return { key, node, parent: node && parentNow && parentNow !== node && m && (m.get(parentNow) || []).includes(node) ? parentNow : null };
+              });
+              modelRepr = after[fr.var];
+              const out = gone.find((c) => c.node);
+              if (out && fr.pop_lines.includes(st.line)) popped = out;
+            }
+            f.waiting = model.map((c) => c.node).filter(Boolean);
+            f.frontier = { var: fr.var, kind: fr.kind, items: model.map((c, i) => ({ key: c.key, node: c.node, pushed: fresh.includes(i) })), popped: gone.map((c) => c.key) };
+          }
           const moved = !!(cur && cur !== prevCur && added.has(cur));
           if (moved) {
             rejecting = false;
             const call = entry.has(st.line) && k > 0 && !!steps[k - 1].calls;
             if (call && prevCur && m && (m.get(prevCur) || []).includes(cur)) f.walked = `${prevCur}>${cur}`;
-            if (pending && f.walked !== pending.join('>')) skip(...pending);
-            pending = null;
             ev.push({ type: 'node_current', map: M, id: nid(cur) });
             if (entry.has(st.line) || before[curVar] !== after[curVar]) {
               if (!entry.has(st.line) && rejectedPop(k)) { rejecting = true; f.rejectedNow = true; }
               else { f.arrival = true; counts.set(cur, (counts.get(cur) || 0) + 1); }
             }
             else f.returned = true;   // current changed with no call / reassignment: a return (backtracking)
+            // an accepted pop walks from the popped copy's parent (the node current when that copy was pushed)
+            if (f.arrival && !f.walked && popped && popped.node === cur && popped.parent) f.walked = `${popped.parent}>${cur}`;
+            popped = null;
+            if (pending && f.walked !== pending.join('>')) skip(...pending);
+            pending = null;
           }
+          if (f.walked && !tree.includes(f.walked)) tree.push(f.walked);
           f.rejected = rejecting;
           if (cur) prevCur = cur;
           const nowVisited = new Set(counts.keys());
@@ -1058,7 +1121,15 @@
             if (pending && pending[1] !== cand && prevCur === pending[0]) { skip(...pending); pending = null; }
             if (prevCur && cand !== prevCur && visited.has(cand) && m && (m.get(prevCur) || []).includes(cand) && !skipped.has(`${prevCur}>${cand}`)) pending = [prevCur, cand];
           }
-          f.visited = [...visited]; f.counts = Object.fromEntries(counts); f.skipped = [...skipped];
+          f.visited = [...visited]; f.counts = Object.fromEntries(counts); f.skipped = [...skipped]; f.tree = [...tree];
+          const waitSet = new Set(f.waiting);
+          f.states = {};
+          for (const n of order) {
+            if (n === cur) f.states[n] = 'current';
+            else if (counts.has(n)) f.states[n] = 'done';
+            else if (waitSet.has(n)) f.states[n] = 'waiting';
+            else if (nowVisited.has(n)) f.states[n] = 'found';
+          }
           const n = ev.length - n0;
           if (!capped && events + n <= EVENT_CAP) { events += n; f.animate = n > 0 || f.arrival || f.rejectedNow; } else if (n) capped = true;
           f.cappedFrom = capped;
@@ -1082,23 +1153,26 @@
         const mk = (tag, attrs, parent = svg) => { const n = document.createElementNS(NS, tag); for (const [a, v] of Object.entries(attrs)) n.setAttribute(a, v); parent.append(n); return n; };
         const pos = {}; Gr.order.forEach((n, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / Math.max(1, Gr.order.length); pos[n] = [CX + RAD * Math.cos(a), CY + RAD * Math.sin(a)]; });
         const present = new Set(f.present), live = new Set(f.edges.map(([a, b]) => `${a}>${b}`)), skipped = new Set(f.skipped), visited = new Set(f.visited), an = f.animate;
+        const tree = new Set(f.tree), filled = graphFilled(f);
         const gE = mk('g', { class: 'sp-edges' }), gN = mk('g', { class: 'sp-nodes' });
         for (const [a, b] of Gr.edgeOrder) {
           if (!(a in pos) || !(b in pos)) continue;   // S14: an edge to a node outside the drawn slots
-          const e = `${a}>${b}`, cls = ['sp-edge', live.has(e) ? '' : 'pending', skipped.has(e) ? 'skipped' : '', an && f.walked === e ? 'walked' : '', an && f.newEdges.includes(e) ? 'added' : ''].filter(Boolean).join(' ');
+          const e = `${a}>${b}`, cls = ['sp-edge', live.has(e) ? '' : 'pending', skipped.has(e) ? 'skipped' : '', tree.has(e) ? 'tree' : '', an && f.walked === e ? 'walked' : '', an && f.newEdges.includes(e) ? 'added' : ''].filter(Boolean).join(' ');
           const [x1, y1] = pos[a], [x2, y2] = pos[b];
           if (a === b) { mk('circle', { cx: x1, cy: y1 - R - 8, r: 9, class: cls + ' sp-loop', 'data-edge': e }, gE); continue; }
           const d = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / d, uy = (y2 - y1) / d;
           mk('line', { x1: x1 + ux * (R + 3), y1: y1 + uy * (R + 3), x2: x2 - ux * (R + 3), y2: y2 - uy * (R + 3), class: cls, 'data-edge': e }, gE);
-          mk('circle', { cx: x2 - ux * (R + 7), cy: y2 - uy * (R + 7), r: 4, class: 'sp-head' + (live.has(e) ? '' : ' pending') + (skipped.has(e) ? ' skipped' : '') }, gE);
+          mk('circle', { cx: x2 - ux * (R + 7), cy: y2 - uy * (R + 7), r: 4, class: 'sp-head' + (live.has(e) ? '' : ' pending') + (skipped.has(e) ? ' skipped' : '') + (tree.has(e) ? ' tree' : '') }, gE);
         }
         for (const n of Gr.order) {
           const c = f.counts[n] || 0, isCur = f.cur === n;
-          const cls = ['sp-node', present.has(n) ? '' : 'pending', visited.has(n) ? 'visited' : '', isCur ? 'current' : '', c >= 2 ? 'revisited' : '', isCur && an && f.arrival && c >= 2 ? 'revisit-now' : '', isCur && an && f.rejectedNow ? 'rejected' : '', an && f.newNodes.includes(n) ? 'added' : ''].filter(Boolean).join(' ');
-          const [x, y] = pos[n]; const g = mk('g', { class: cls, 'data-node': nodeLabel(n), 'data-visits': c, 'data-motion': `node:${nodeLabel(n)}` }, gN);
+          const state = f.states[n] || '';
+          const cls = ['sp-node', present.has(n) ? '' : 'pending', filled.has(n) ? 'visited' : '', state && !isCur ? `st-${state}` : '', isCur ? 'current' : '', c >= 2 ? 'revisited' : '', isCur && an && f.arrival && c >= 2 ? 'revisit-now' : '', isCur && an && f.rejectedNow ? 'rejected' : '', an && f.newNodes.includes(n) ? 'added' : ''].filter(Boolean).join(' ');
+          const [x, y] = pos[n]; const g = mk('g', { class: cls, 'data-node': nodeLabel(n), 'data-visits': c, 'data-state': state, 'data-motion': `node:${nodeLabel(n)}` }, gN);
           mk('circle', { cx: x, cy: y, r: R }, g);
-          // anim-4: the visited fill, deepening with each visit (1 → .48, 2 → .66, 3+ → .84); animated, never snapped
-          if (visited.has(n)) mk('circle', { cx: x, cy: y, r: R - 2, class: 'sp-fill', 'fill-opacity': fillLevel(c), 'data-fill': nodeLabel(n) }, g);
+          // anim-4: the visited fill, deepening with each visit (1 → .48, 2 → .66, 3+ → .84); animated, never snapped.
+          // Only nodes arrived at are filled: a node still waiting in the frontier, or only marked seen, is not.
+          if (filled.has(n)) mk('circle', { cx: x, cy: y, r: R - 2, class: 'sp-fill', 'fill-opacity': fillLevel(c), 'data-fill': nodeLabel(n) }, g);
           const t = mk('text', { x, y: y + R + 14, 'text-anchor': 'middle', class: 'sp-label' }, g); t.textContent = nodeLabel(n);
           if (c >= 2) { const b = mk('text', { x: x + R + 2, y: y - R + 2, class: 'sp-badge' }, g); b.textContent = `×${c}`; }
         }
@@ -1115,6 +1189,7 @@
         head.id = 'scratch-graph-head';
         const prev = $('scratch-dict');
         box.replaceChildren(head, svg);
+        if (f.frontier) box.append(frontierStrip(f.frontier));
         if (prev) box.append(prev);
         graphMotion(Gr, f, pos, svg);   // anim-4
       }
@@ -1124,6 +1199,30 @@
       //    Keyframes sit on the path's nodes, offsets split by distance (even speed); transforms are SVG user units.
       //  - Each visited fill animates from its previous level to the new one (appearing from 0 the first time).
       const fillLevel = (c) => Math.min(0.84, 0.3 + 0.18 * Math.max(1, c));
+      const graphFilled = (f) => new Set(Object.keys(f.states || {}).filter((n) => f.states[n] === 'done' || (f.states[n] === 'current' && f.counts[n])));
+      // the frontier strip under the map: the container's items in order (a queue's front on the left, a stack's top on
+      // the right), the item popped on this step as a ghost at the end it left from, items pushed on this step marked
+      const FRONT_KIND = { queue: 'queue, next out ←', stack: 'stack, top →', heap: 'heap, smallest out ←' };
+      function frontierStrip(F) {
+        const sec = el('div', 'sp-frontier'); sec.id = 'scratch-frontier'; sec.dataset.kind = F.kind; sec.dataset.var = F.var;
+        const head = el('p', 'muted', `${F.var} — ${FRONT_KIND[F.kind] || F.kind}`); head.id = 'scratch-frontier-head';
+        const row = el('div', 'sp-chips');
+        const chip = (key, cls) => { const c = el('span', 'sp-chip' + cls, chipText(key)); c.dataset.item = chipText(key); return c; };
+        const ghosts = F.popped.map((key) => chip(key, ' popped'));
+        if (F.kind !== 'stack') row.append(...ghosts);
+        for (const it of F.items) row.append(chip(it.key, it.pushed ? ' pushed' : ''));
+        if (F.kind === 'stack') row.append(...ghosts);
+        if (!F.items.length && !ghosts.length) row.append(el('span', 'muted', 'empty'));
+        sec.append(head, row);
+        return sec;
+      }
+      // a frontier item's chip text: a node's label, or a tuple / list's items with their quotes dropped
+      function chipText(key) {
+        const p = seqParse(key);
+        if (p && p.kind === 'tuple') return `(${p.items.map(nodeLabel).join(', ')})`;
+        if (p && p.kind === 'list') return `[${p.items.map(nodeLabel).join(', ')}]`;
+        return nodeLabel(key);
+      }
       function graphPath(Gr, pos, a, b) {
         const adj = new Map();
         for (const [x, y] of Gr.edgeOrder) if (pos[x] && pos[y]) { (adj.get(x) || adj.set(x, []).get(x)).push(y); (adj.get(y) || adj.set(y, []).get(y)).push(x); }
@@ -1134,7 +1233,7 @@
       }
       function graphMotion(Gr, f, pos, svg) {
         const last = Gr.lastDrawn, dur = motionMs(), easing = motionToken('--motion-ease') || 'ease';
-        const levels = {}; for (const n of f.visited) levels[n] = fillLevel(f.counts[n] || 0);
+        const levels = {}; for (const n of graphFilled(f)) levels[n] = fillLevel(f.counts[n] || 0);
         Gr.lastDrawn = { tok: f.cur, levels };
         if (!last || dur <= 0) return;
         const tok = svg.querySelector('.sp-token');

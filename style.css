@@ -365,6 +365,19 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-graph-live .sp-edge.skipped { stroke: var(--soft); stroke-dasharray: 2 5; opacity: .6; }
 .sp-graph-live .sp-head.skipped { opacity: .4; }
 .sp-graph-live .sp-edge.added { animation: sp-add 220ms ease-out; }
+/* the frontier and the tree: waiting in the queue / stack = a dashed ring, no fill; found (only in a seen set) = faint;
+   tree (discovery) edges stay drawn solid and strong. The strip under the map lists the frontier in order. */
+.sp-graph-live .sp-node.st-waiting circle { fill: none; stroke: var(--vesper); stroke-width: 2.5; stroke-dasharray: 5 3; }
+.sp-graph-live .sp-node.st-found circle { fill: none; stroke: var(--soft); stroke-dasharray: 1 3; opacity: .7; }
+.sp-graph-live .sp-node.st-found .sp-label { fill: var(--soft); }
+.sp-graph-live .sp-edge.tree { stroke: var(--match); stroke-width: 3.5; stroke-dasharray: none; opacity: 1; }
+.sp-graph-live .sp-head.tree { fill: var(--match); stroke: var(--match); }
+.sp-graph-live .sp-edge.tree.walked { stroke: var(--vesper); }
+.sp-frontier { margin-top: 10px; }
+.sp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
+.sp-chip { font-family: var(--mono); font-size: var(--fs-sm); padding: 3px 10px; border: 2px dashed var(--vesper); border-radius: 999px; color: var(--code-ink); background: var(--code-bg); white-space: pre; }
+.sp-chip.pushed { border-style: solid; animation: sp-add 220ms ease-out; }
+.sp-chip.popped { border-color: var(--soft); color: var(--soft); text-decoration: line-through; opacity: .7; }
 /* Scratch Pad (S13): the call-stack strip + the recursion card. Existing tokens only. */
 .sp-stack { margin-top: 14px; }
 .sp-frames { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-family: var(--mono); font-size: var(--fs-sm); }

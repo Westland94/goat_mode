@@ -137,6 +137,70 @@ def _walk_roles(code, structure):
             "entry_lines": sorted(entries), "continue_lines": sorted(conts)}
 
 
+def _frontier(code, users):
+    """The graph device's frontier, static: a container X is the walk's queue / stack / heap when the code assigns a
+    current-node variable (an index user, _index_users) from a pop of X — `node = X.popleft()` / `X.pop(0)` (queue),
+    `X.pop()` (stack), `heapq.heappop(X)` (heap); a tuple target (`node, d = X.popleft()`) or `X.popleft()[0]` counts.
+    Returns [{var, kind, pop_lines, push_lines}]; push_lines are the lines that append / appendleft / extend /
+    insert into X or heappush onto it. Names never decide: only the shape of the code."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return []
+    users = set(users)
+
+    def popped(v):   # an expression → (container, kind) when it is (an index into) a pop of a named container
+        if isinstance(v, ast.Subscript):
+            v = v.value
+        if not isinstance(v, ast.Call):
+            return None
+        fn = v.func
+        if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
+            if fn.attr == "popleft" and not v.args:
+                return fn.value.id, "queue"
+            if fn.attr == "pop" and not v.keywords:
+                if not v.args:
+                    return fn.value.id, "stack"
+                a = v.args[0]
+                if len(v.args) == 1 and isinstance(a, ast.Constant) and a.value == 0:
+                    return fn.value.id, "queue"
+                if len(v.args) == 1 and isinstance(a, ast.UnaryOp) and isinstance(a.op, ast.USub) \
+                        and isinstance(a.operand, ast.Constant) and a.operand.value == 1:
+                    return fn.value.id, "stack"
+            if fn.attr == "heappop" and len(v.args) == 1 and isinstance(v.args[0], ast.Name):
+                return v.args[0].id, "heap"
+        if isinstance(fn, ast.Name) and fn.id == "heappop" and len(v.args) == 1 and isinstance(v.args[0], ast.Name):
+            return v.args[0].id, "heap"
+        return None
+
+    found = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign):
+            continue
+        p = popped(node.value)
+        if not p:
+            continue
+        names = {n.id for t in node.targets for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        if names & users:
+            fr = found.setdefault(p[0], {"var": p[0], "kind": p[1], "pop_lines": set(), "push_lines": set()})
+            fr["pop_lines"].add(node.lineno)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        fn, x = node.func, None
+        if isinstance(fn, ast.Attribute) and fn.attr in ("append", "appendleft", "extend", "extendleft", "insert") \
+                and isinstance(fn.value, ast.Name):
+            x = fn.value.id
+        elif ((isinstance(fn, ast.Attribute) and fn.attr == "heappush") or (isinstance(fn, ast.Name) and fn.id == "heappush")) \
+                and node.args and isinstance(node.args[0], ast.Name):
+            x = node.args[0].id
+        if x in found:
+            found[x]["push_lines"].add(node.lineno)
+    return [dict(fr, pop_lines=sorted(fr["pop_lines"]), push_lines=sorted(fr["push_lines"]))
+            for fr in sorted(found.values(), key=lambda fr: min(fr["pop_lines"]))]
+
+
 def _scratch_time(cap):
     """The wall-clock budget of one scratch run: SCRATCH_TIME_LIMIT per 1,000 steps asked, at most SCRATCH_TIME_LIMIT_MAX."""
     return min(SCRATCH_TIME_LIMIT_MAX, SCRATCH_TIME_LIMIT * max(1.0, cap / 1000))
@@ -432,6 +496,7 @@ def _post(route, body, prog, today):
         if body.get("structure"):   # S10: Rule 1(c)'s static index users for the page's pointer inference
             result["index_users"] = _index_users(body["code"], body["structure"])
             result.update(_walk_roles(body["code"], body["structure"]))   # S12: graph walk roles
+            result["frontier"] = _frontier(body["code"], result["index_users"])
         return 200, result, None
     if route == "/api/checks":
         p = engine.get_problem(body["problem_id"])
