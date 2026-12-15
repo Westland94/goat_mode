@@ -971,11 +971,16 @@
       //               current is an ARRIVAL (a visit) when it happens on a function's first body line (a call) or
       //               when that variable is reassigned on the step (`node = todo.pop()`); any other change is a
       //               return — backtracking, shown as current but not counted as a visit.
+      //   rejected  — a reassignment arrival followed, with no variable changed and no call in between, by a step
+      //               on a `continue` line (`if node in seen: continue`): the pop is thrown away, not a visit.
+      //   walked    — only a call arrival walks an edge: the call step's current → the callee's current, when the
+      //               map has that edge. A pop is not a walk (the queue/stack doesn't say who put the node there).
       //   visited   — every node arrived at so far ∪ the members of any set of nodes in scope (a seen set).
       //   revisit   — arriving at a node already arrived at: the node gets a ×N badge and the revisit mark.
-      //   skipped   — the emitter's rule (stage_emitter._graph_events): a loop neighbour (`for nxt in graph[...]`)
-      //               that is already visited and ≠ current is pending; if the walk then moves on without
-      //               arriving there, that edge is skipped (from then on).
+      //   skipped   — a neighbour check (a step on `for nxt in graph[...]` that binds nxt — the next step is the
+      //               loop's first body line) finding a node that is already visited and ≠ current makes that edge
+      //               pending; the next check from the same node, or any move that isn't a call along that edge,
+      //               makes it skipped (from then on).
       // Every frame also emits stage-contract v2 events (node_add, edge_add, node_current, node_visit, edge_skip)
       // into run.graph.events, framed by scene_open … scene_close, so the stream can be checked by stage_check.py.
       const nodeLabel = (r) => noAddress(/^'.*'$|^".*"$/.test(r) ? r.slice(1, -1) : r);
@@ -997,13 +1002,26 @@
         for (const m of adj) if (m) for (const [a, outs] of m) for (const b of outs) { const e = `${a}>${b}`; if (!edgeKnown.has(e)) { edgeKnown.add(e); edgeOrder.push([a, b]); } }
         const isNode = (r) => typeof r === 'string' && known.has(r);
         const curVars = (roles.index_users || []).filter((n) => n !== G), candVars = roles.loop_users || [], entry = new Set(roles.entry_lines || []);
+        const loops = new Map((roles.loop_lines || []).map((l) => [l.line, l])), conts = new Set(roles.continue_lines || []);
+        const steps = run.steps;
+        const changed = (st) => { const b = st.before || {}, a = st.after || {}; for (const v of new Set([...Object.keys(b), ...Object.keys(a)])) if (b[v] !== a[v]) return true; return false; };
+        // look ahead from a pop at step k: a `continue` before anything changes (or any call) means it was rejected
+        const rejectedPop = (k) => {
+          for (let j = k + 1; j < steps.length && j <= k + 50; j++) {
+            const st = steps[j];
+            if (conts.has(st.line)) return true;
+            if (st.calls || st.resume || changed(st)) return false;
+          }
+          return false;
+        };
         const ev = [{ type: 'scene_open', title: 'Scratch Pad', job: 'your code, on the map' }];
         const nid = (n) => `node:${nodeLabel(n)}`, M = `map:${G}`;
         const added = new Set(), addedE = new Set(), visited = new Set(), counts = new Map(), skipped = new Set();
-        let curVar = null, prevCur = null, lastNode = null, pending = null, lastCand = null, events = 0, capped = false;
+        let curVar = null, prevCur = null, pending = null, rejecting = false, events = 0, capped = false;
+        const skip = (a, b) => { const e = `${a}>${b}`; if (!skipped.has(e)) { skipped.add(e); ev.push({ type: 'edge_skip', map: M, from: nid(a), to: nid(b) }); } };
         const frames = run.steps.map((st, k) => {
           const after = st.after || {}, before = st.before || {}, m = adj[k], n0 = ev.length;
-          const f = { present: [], edges: [], newNodes: [], newEdges: [], cur: null, arrival: false, walked: null, cand: null, animate: false };
+          const f = { present: [], edges: [], newNodes: [], newEdges: [], cur: null, arrival: false, rejected: false, rejectedNow: false, walked: null, cand: null, animate: false };
           if (m) {
             for (const [a, outs] of m) for (const n of [a, ...outs]) if (!f.present.includes(n)) f.present.push(n);
             for (const [a, outs] of m) for (const b of outs) f.edges.push([a, b]);
@@ -1015,31 +1033,34 @@
           f.cur = cur;
           const moved = !!(cur && cur !== prevCur && added.has(cur));
           if (moved) {
-            if (pending && pending[1] !== cur && !skipped.has(pending.join('>'))) { skipped.add(pending.join('>')); ev.push({ type: 'edge_skip', map: M, from: nid(pending[0]), to: nid(pending[1]) }); }
+            rejecting = false;
+            const call = entry.has(st.line) && k > 0 && !!steps[k - 1].calls;
+            if (call && prevCur && m && (m.get(prevCur) || []).includes(cur)) f.walked = `${prevCur}>${cur}`;
+            if (pending && f.walked !== pending.join('>')) skip(...pending);
             pending = null;
             ev.push({ type: 'node_current', map: M, id: nid(cur) });
             if (entry.has(st.line) || before[curVar] !== after[curVar]) {
-              f.arrival = true; counts.set(cur, (counts.get(cur) || 0) + 1);
-              if (lastNode && m && (m.get(lastNode) || []).includes(cur)) f.walked = `${lastNode}>${cur}`;
+              if (!entry.has(st.line) && rejectedPop(k)) { rejecting = true; f.rejectedNow = true; }
+              else { f.arrival = true; counts.set(cur, (counts.get(cur) || 0) + 1); }
             }
             else f.returned = true;   // current changed with no call / reassignment: a return (backtracking)
-            lastNode = cur;
           }
+          f.rejected = rejecting;
           if (cur) prevCur = cur;
           const nowVisited = new Set(counts.keys());
           for (const v of Object.values(after)) { const xs = setItems(v); if (xs && xs.length && xs.every(isNode)) xs.forEach((x) => nowVisited.add(x)); }
           for (const n of order) if (nowVisited.has(n) && !visited.has(n) && added.has(n)) { visited.add(n); ev.push({ type: 'node_visit', map: M, id: nid(n) }); }
-          const cv = candVars.find((v) => isNode(after[v])); const cand = cv ? after[cv] : null; f.cand = cand;
-          // a neighbour is only "considered" when the loop advances IN THIS FRAME (current unchanged, the loop variable
-          // changed on this step) — a return also changes the loop variable (it shows the caller's), and that's not a choice
-          if (cand && cand !== lastCand && !moved && before[cv] !== after[cv]) {
-            if (pending && pending[1] !== cand && prevCur === pending[0] && !skipped.has(pending.join('>'))) { skipped.add(pending.join('>')); ev.push({ type: 'edge_skip', map: M, from: nid(pending[0]), to: nid(pending[1]) }); pending = null; }
+          const cv = candVars.find((v) => isNode(after[v])); f.cand = cv ? after[cv] : null;
+          // a neighbour check: this step is the `for` line and the next one is its body — the loop bound a neighbour
+          // (the same value twice in a row still counts; the loop's exit step and a return's resume don't)
+          const loop = loops.get(st.line), nx = steps[k + 1], cand = loop && after[loop.var];
+          if (loop && nx && nx.line === loop.body && !nx.resume && !moved && isNode(cand)) {
+            if (pending && pending[1] !== cand && prevCur === pending[0]) { skip(...pending); pending = null; }
             if (prevCur && cand !== prevCur && visited.has(cand) && m && (m.get(prevCur) || []).includes(cand) && !skipped.has(`${prevCur}>${cand}`)) pending = [prevCur, cand];
           }
-          if (cand) lastCand = cand;
           f.visited = [...visited]; f.counts = Object.fromEntries(counts); f.skipped = [...skipped];
           const n = ev.length - n0;
-          if (!capped && events + n <= EVENT_CAP) { events += n; f.animate = n > 0 || f.arrival; } else if (n) capped = true;
+          if (!capped && events + n <= EVENT_CAP) { events += n; f.animate = n > 0 || f.arrival || f.rejectedNow; } else if (n) capped = true;
           f.cappedFrom = capped;
           return f;
         });
@@ -1073,7 +1094,7 @@
         }
         for (const n of Gr.order) {
           const c = f.counts[n] || 0, isCur = f.cur === n;
-          const cls = ['sp-node', present.has(n) ? '' : 'pending', visited.has(n) ? 'visited' : '', isCur ? 'current' : '', c >= 2 ? 'revisited' : '', isCur && an && f.arrival && c >= 2 ? 'revisit-now' : '', an && f.newNodes.includes(n) ? 'added' : ''].filter(Boolean).join(' ');
+          const cls = ['sp-node', present.has(n) ? '' : 'pending', visited.has(n) ? 'visited' : '', isCur ? 'current' : '', c >= 2 ? 'revisited' : '', isCur && an && f.arrival && c >= 2 ? 'revisit-now' : '', isCur && an && f.rejectedNow ? 'rejected' : '', an && f.newNodes.includes(n) ? 'added' : ''].filter(Boolean).join(' ');
           const [x, y] = pos[n]; const g = mk('g', { class: cls, 'data-node': nodeLabel(n), 'data-visits': c, 'data-motion': `node:${nodeLabel(n)}` }, gN);
           mk('circle', { cx: x, cy: y, r: R }, g);
           // anim-4: the visited fill, deepening with each visit (1 → .48, 2 → .66, 3+ → .84); animated, never snapped
@@ -1088,7 +1109,8 @@
           const h = el('p', 'muted'); h.id = 'scratch-graph-head'; overCap(h, Gr.name, f.present.length, NODE_CAP, 'node');
           const keep = $('scratch-dict'); box.replaceChildren(h); if (keep) box.append(keep); return;
         }
-        const curTxt = f.cur ? ` · at ${nodeLabel(f.cur)}${f.counts[f.cur] >= 2 ? ` (visit ${f.counts[f.cur]} — again)` : ''}${f.returned ? ' (back)' : ''}` : '';
+        const curTxt = !f.cur ? '' : f.rejected ? ` · at ${nodeLabel(f.cur)} (${visited.has(f.cur) ? 'already seen — ' : ''}skipped)`
+          : ` · at ${nodeLabel(f.cur)}${f.counts[f.cur] >= 2 ? ` (visit ${f.counts[f.cur]} — again)` : ''}${f.returned ? ' (back)' : ''}`;
         const head = el('p', 'muted', `${Gr.name} — ${f.present.length} node${f.present.length === 1 ? '' : 's'}, ${f.edges.length} edge${f.edges.length === 1 ? '' : 's'} · step ${k + 1}${curTxt}` + (f.cappedFrom ? ' · animations off (400-event cap)' : ''));
         head.id = 'scratch-graph-head';
         const prev = $('scratch-dict');

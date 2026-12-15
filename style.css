@@ -355,6 +355,9 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-graph-live .sp-node.revisited circle { stroke: var(--split); }
 .sp-graph-live .sp-node.current.revisited circle { fill: var(--split-bg); stroke: var(--split); stroke-width: 3; }
 .sp-graph-live .sp-node.revisit-now circle, .sp-graph-live .sp-node.current:not(.revisited) circle { animation: sp-ring 400ms ease-out; }
+/* a rejected pop (already seen → continue): a brief split-coloured ring that fades, no visit fill change */
+@keyframes sp-reject { from { stroke: var(--split); stroke-width: 8; } to { stroke: var(--soft); stroke-width: 3; } }
+.sp-graph-live .sp-node.current.rejected circle { stroke: var(--soft); stroke-dasharray: 4 3; animation: sp-reject 500ms ease-out; }
 .sp-graph-live .sp-node.added { animation: sp-add 220ms ease-out; transform-box: fill-box; transform-origin: center; }
 .sp-graph-live .sp-badge { fill: var(--split); font-family: var(--mono); font-size: var(--fs-xs); font-weight: 700; }
 .sp-graph-live .sp-label { paint-order: stroke; stroke: var(--code-bg); stroke-width: 3px; }
