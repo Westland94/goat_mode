@@ -233,6 +233,14 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-input-row { display: flex; gap: 10px; align-items: center; }
 .sp-input-row input[type=text] { flex: 1; min-width: 0; font-family: var(--mono); }
 .sp-fixit { margin-top: 10px; background: var(--split-bg); color: var(--ink); border-left: 4px solid var(--split); border-radius: var(--r-sm); padding: 8px 12px; }
+/* Auto: the one optional input box, what it was read as, the Python hint, and what a run was shown as */
+.sp-types-label { align-self: center; font-size: var(--fs-sm); }
+.sp-input-label { display: block; font-size: var(--fs-sm); margin-bottom: 4px; }
+.sp-input-row textarea { flex: 1; min-width: 0; font-family: var(--mono); }
+.sp-readas:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--fs-sm); margin: 8px 0 0; }
+.sp-readas-pick { display: inline-flex; gap: 6px; align-items: center; }
+.sp-fixit .btn { margin-left: 8px; }
+.sp-detect:not([hidden]) { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: var(--fs-sm); margin: 0 0 4px; }
 .sp-cells { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .sp-cell { display: flex; flex-direction: column; align-items: center; min-width: 40px; }
 .sp-cell .sp-val { min-width: 40px; min-height: 40px; padding: 0 8px; display: flex; align-items: center; justify-content: center; font-family: var(--mono); font-size: var(--fs-base); color: var(--code-ink); background: var(--code-bg); border: 1px solid var(--line); border-radius: var(--r-sm); white-space: pre; }

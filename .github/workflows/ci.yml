@@ -48,6 +48,9 @@ jobs:
       - run: node traversal.smoke.js
         env:
           PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
+      - run: node autodetect.smoke.js
+        env:
+          PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
       - run: node editor.smoke.js
         env:
           PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
