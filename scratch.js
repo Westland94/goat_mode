@@ -6,9 +6,10 @@
       const CAP = 25;
       const $ = (id) => document.getElementById(id);
       const types = [...document.querySelectorAll('#scratch-types [data-type]')];
-      const PLACEHOLDER = { list: 'e.g. 3, 1, 4, 1, 5', string: 'e.g. racecar', dict: 'Dicts come from your code', graph: 'e.g. 1->2, 2->3, 3-4, 5', text: 'Paste your puzzle input here' };
+      const PLACEHOLDER = { auto: '3, 1, 4  ·  racecar  ·  A->B, B->C  ·  or paste puzzle text', list: 'e.g. 3, 1, 4, 1, 5', string: 'e.g. racecar', dict: 'Dicts come from your code', graph: 'e.g. 1->2, 2->3, 3-4, 5', text: 'Paste your puzzle input here' };
       // Scratch S5: the graph format — from->to (one way), a-b (both ways) or a lone node, separated by commas. This line is the help.
-      const HELP = { list: 'List: values separated by commas — e.g. 3, 1, 4 or \'a\', \'b\' or True, None — or a Python list like [[1, 2], [3]]',
+      const HELP = { auto: 'Optional: paste an example input and it becomes a line at the top of your code. Commas make a list, one word a string, A->B edges or a dict of lists a graph, several lines puzzle text. Then Run — what to draw is worked out from your code.',
+        list: 'List: values separated by commas — e.g. 3, 1, 4 or \'a\', \'b\' or True, None — or a Python list like [[1, 2], [3]]',
         string: 'String: just type the text — e.g. racecar',
         dict: 'Dict: no input to paste — dicts come from your code, and you\'ll see them when you run it.',
         graph: 'Graph: from->to (one way), a-b (both ways) or a lone node, separated by commas; nodes are numbers or names — e.g. 1->2, 2->3, 3-4, 5',
@@ -174,6 +175,96 @@
         }
         return { error: 'Dicts come from your code — there\'s no input to paste. Pick List, String, Graph or Text to paste an input.' };
       }
+      // A graph typed as a Python dict of lists — {'A': ['B', 'C'], 'B': []} — kept exactly as typed: graph = <it>.
+      // Keys and neighbours are quoted strings or whole numbers; a neighbour that isn't a key is still a node.
+      const DICT_HELP = "Write each node's neighbours as a list — like {'A': ['B', 'C'], 'B': []}.";
+      function parseGraphDict(raw) {
+        const src = raw.replace(/\r\n?/g, '\n').trim();
+        let i = 0;
+        const ws = () => { while (i < src.length && /\s/.test(src[i])) i++; };
+        const fail = (msg) => { throw new Error(msg); };
+        const near = () => (i >= src.length ? 'the end' : `"${src.slice(i, i + 10)}"`);
+        const atom = (what) => {   // a node: 'quoted' / "quoted" / a whole number → {label, repr}
+          ws();
+          if (src[i] === "'" || src[i] === '"') { const q = readQuoted(src, i); if (q.error) fail(q.error); i = q.end; return { label: q.value, repr: pyRepr(q.value) }; }
+          const m = src.slice(i).match(/^-?[0-9]+(?![\w.])/);
+          if (m) { i += m[0].length; return { label: m[0], repr: String(Number(m[0])) }; }
+          const w = src.slice(i).match(/^[^\s,:[\](){}]+/);
+          return fail(w ? `${w[0]} needs quotes to be a ${what} — like '${w[0]}'.` : `Expected a ${what} at ${near()}. ${DICT_HELP}`);
+        };
+        try {
+          ws(); if (src[i] !== '{') fail(DICT_HELP); i++;
+          const nodes = [], reprs = [], adj = new Map(), labelOf = new Map(), keys = new Set();
+          const add = (n) => { if (!adj.has(n.repr)) { adj.set(n.repr, []); labelOf.set(n.repr, n.label); reprs.push(n.repr); nodes.push(n.label); } };
+          ws();
+          while (src[i] !== '}') {
+            if (i >= src.length) fail('The { is never closed — add the missing } at the end.');
+            const k = atom('node name'); ws();
+            if (keys.has(k.repr)) fail(`${k.repr} is a key twice — keep one.`);
+            keys.add(k.repr); add(k);
+            if (src[i] !== ':') fail(`Expected a : after ${k.repr}. ${DICT_HELP}`);
+            i++; ws();
+            const close = { '[': ']', '(': ')', '{': '}' }[src[i]];
+            if (!close) fail(`${k.repr}'s neighbours should be a list in [ ]. ${DICT_HELP}`);
+            i++; ws();
+            const outs = [];
+            while (src[i] !== close) {
+              if (i >= src.length) fail(`${k.repr}'s list is never closed — add the missing ${close}.`);
+              const n = atom('neighbour'); outs.push(n); ws();
+              if (src[i] === ',') { i++; ws(); } else if (src[i] !== close) fail(`Expected a comma or ${close} at ${near()}.`);
+            }
+            i++; ws();
+            for (const n of outs) { add(n); adj.get(k.repr).push(n.repr); }
+            if (src[i] === ',') { i++; ws(); } else if (src[i] !== '}') fail(`Expected a comma or } at ${near()}.`);
+          }
+          i++; ws();
+          if (i < src.length) fail(`Unexpected ${near()} after the dict's closing }.`);
+          if (!keys.size) fail(`That dict is empty. ${DICT_HELP}`);
+          if (nodes.length > NODE_CAP) fail(`That's ${nodes.length} nodes — the Scratch Pad shows up to ${NODE_CAP}. Remove ${nodes.length - NODE_CAP} and try again.`);
+          const edges = reprs.flatMap((r) => adj.get(r).map((t) => [labelOf.get(r), labelOf.get(t)]));
+          return { type: 'graph', name: 'graph', nodes, reprs, edges, definition: `graph = ${src}` };
+        } catch (e) { return { error: /^That's \d/.test(e.message) ? e.message : `That looks like a dict, but it can't be drawn as a graph: ${e.message}` }; }
+      }
+      // Python code pasted in the input box: an assignment, def, import, a loop or if header, print(…). Several lines
+      // count only with a def / class / import / loop header, so puzzle text like "AAA = (BBB, CCC)" stays text.
+      const PY_ONE = /^\s*(?:def |class |import |from [\w.]+ import |(?:for|async for) .+ in .+:|while .+:|if .+:|elif .+:|else\s*:|return\b|print\(|[A-Za-z_][\w.]*(?:\[[^\]]*\])?(?:\s*,\s*[A-Za-z_]\w*)*\s*(?:[-+*/%&|^@]|\/\/|\*\*)?=(?!=))/;
+      const PY_MANY = /^\s*(?:def \w+\s*\(|class \w+|import \w|from [\w.]+ import |for .+ in .+:\s*(?:#.*)?$|while .+:\s*(?:#.*)?$)/;
+      function looksPython(raw) {
+        const lines = raw.replace(/\r\n?/g, '\n').split('\n').filter((l) => l.trim());
+        if (!lines.length) return false;
+        return lines.length === 1 ? PY_ONE.test(lines[0]) : lines.some((l) => PY_MANY.test(l));
+      }
+      // comma-separated edges (a->b, a-b) and lone nodes, every one a valid node name, at least one edge
+      function edgeLike(t) {
+        const parts = t.split(',').map((x) => x.trim());
+        const node = (n) => NAME.test(n) || INT_NODE.test(n);
+        let edge = false;
+        for (const p of parts) {
+          const m = p.match(/^(.*?)\s*->\s*(.*)$/) || p.match(/^(.*?)\s*-\s*(.*)$/);
+          if (m) { if (!node(m[1].trim()) || !node(m[2].trim())) return false; edge = true; } else if (!node(p)) return false;
+        }
+        return edge;
+      }
+      // Auto: what the input box holds → 'python' | 'graph' | 'list' | 'string' | 'text', or null when it's empty
+      function readAs(raw) {
+        const t = raw.replace(/\r\n?/g, '\n').replace(/\n+$/, ''), s = t.trim();
+        if (!s) return null;
+        if (looksPython(t)) return 'python';
+        const many = t.includes('\n');
+        if (s[0] === '{') return many && parseGraphDict(t).error ? 'text' : 'graph';
+        if (many) return 'text';
+        if (s[0] === '[') return 'list';
+        if (edgeLike(s)) return 'graph';
+        if (s.includes(',') || NUMBER.test(s)) return 'list';
+        return 'string';
+      }
+      function readSummary(res) {   // "Graph — 4 nodes, 5 edges"
+        const n = (k, w) => `${k.toLocaleString()} ${w}${k === 1 ? '' : 's'}`;
+        if (res.type === 'graph') return `Graph — ${n(res.nodes.length, 'node')}, ${n(res.edges.length, 'edge')}`;
+        if (res.type === 'list') return `List — ${n(res.items.length, 'value')}`;
+        if (res.type === 'string') return `String — ${n(res.items.length, 'character')}`;
+        return `Text — ${n(res.lines.length, 'line')}`;
+      }
       // the kit-132 graph device's layout rule (stage.html makePlayer, no authored positions): first-seen order on a
       // circle, the first node at the top, clockwise; directed edges as lines with a head dot at the target end
       function renderGraph(res) {
@@ -273,24 +364,76 @@
         lastInserted = def;
         return msg;
       }
-      const current = () => document.body.dataset.scratchType || 'list';
-      const inputText = () => (current() === 'text' ? $('scratch-text').value : $('scratch-input').value);
+      // 'auto' (the default: Run works out what to draw) or the type the learner pinned
+      const current = () => document.body.dataset.scratchType || 'auto';
+      // the one visible box: the one-line input, or the multi-line box (Text, or Auto once several lines are pasted)
+      const textBox = () => current() === 'text' || (current() === 'auto' && !$('scratch-text').hidden);
+      const inputText = () => (textBox() ? $('scratch-text').value : $('scratch-input').value);
+      // Auto: several lines pasted into the one-line input move to the multi-line box (still the only box shown)
+      function toTextBox(t) {
+        $('scratch-text').value = t; $('scratch-input').value = '';
+        $('scratch-input').hidden = true; $('scratch-text').hidden = false; $('scratch-text').focus({ preventScroll: true });
+      }
+      function toLineBox() {
+        $('scratch-text').value = ''; $('scratch-text').hidden = true; $('scratch-input').hidden = false;
+      }
+      let readOverride = null;   // Auto: the "Read as…" pick, until the box changes
+      const recordSetupShown = () => current() === 'text' || (current() === 'auto' && !!lastShown && lastShown.type === 'text');
+      // Python in the input box: say where it goes, with a button that moves it to the top of the code (undoable)
+      function pythonHint(raw) {
+        const fx = $('scratch-fixit'), b = el('button', 'btn ghost', 'Put it in the code');
+        b.type = 'button'; b.id = 'scratch-put-code';
+        b.addEventListener('click', () => {
+          const t = raw.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
+          editCode(0, 0, t + '\n');
+          $('scratch-input').value = ''; if (current() === 'auto') toLineBox();
+          fx.hidden = true; fx.replaceChildren(); $('scratch-readas').hidden = true;
+          status(`Added ${t.includes('\n') ? 'it' : t.trim()} at the top of your code (Ctrl+Z in the code undoes it).`);
+        });
+        fx.replaceChildren(el('span', null, 'That looks like Python — it goes in the code box.'), b); fx.hidden = false;
+      }
+      function goAuto() {
+        const raw = inputText(), found = readAs(raw), kind = found && found !== 'python' && readOverride ? readOverride : found;
+        $('scratch-readas').hidden = true;
+        if (!kind) { const fx = $('scratch-fixit'); fx.textContent = 'Type or paste an input — or leave this box empty and just Run your code.'; fx.hidden = false; return; }
+        if (kind === 'python') { pythonHint(raw); return; }
+        let res = kind === 'graph' && raw.trim()[0] === '{' ? parseGraphDict(raw) : parse(kind, raw);
+        if (res.error && kind === 'graph' && / isn't a node name/.test(res.error)) res = { error: "This can't be read as a graph. Write edges like A->B, B->C (A-B goes both ways), or a dict like {'A': ['B'], 'B': []}." };
+        if (!res.error && window.scratchRun) clearRunView();
+        render(res);
+        $('scratch-readas-text').textContent = res.error ? `Read as: ${{ graph: 'Graph', list: 'List', string: 'String', text: 'Text' }[kind]}` : `Read as: ${readSummary(res)}`;
+        $('scratch-readas-pick').value = kind; $('scratch-readas').hidden = false;
+        if (!res.error) status(putDefinition(res));
+        $('ctl-record-setup').parentElement.hidden = !recordSetupShown();
+      }
       const go = () => {
-        const res = parse(current(), inputText());
+        if (current() === 'auto') { goAuto(); return; }
+        const raw = inputText();
+        // pinned Graph: Python code gets the hint, and a dict of lists is read as one (never "isn't a node name")
+        if (current() === 'graph' && looksPython(raw)) { pythonHint(raw); return; }
+        const res = current() === 'graph' && raw.trim()[0] === '{' ? parseGraphDict(raw) : parse(current(), raw);
         if (!res.error && window.scratchRun) clearRunView();   // a new structure: the run's stage would no longer match it
         render(res);
         if (!res.error) status(putDefinition(res));
       };
+      $('scratch-readas-pick').addEventListener('change', () => { readOverride = $('scratch-readas-pick').value; go(); });
+      for (const id of ['scratch-input', 'scratch-text']) $(id).addEventListener('input', () => { readOverride = null; });
+      $('scratch-text').addEventListener('input', () => { if (current() === 'auto' && !$('scratch-text').value) { toLineBox(); $('scratch-input').focus(); } });
       $('scratch-parse').addEventListener('click', go);
       $('scratch-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
-      $('scratch-input').addEventListener('paste', () => setTimeout(go, 0));
+      $('scratch-input').addEventListener('paste', (e) => {
+        const t = e.clipboardData ? e.clipboardData.getData('text') : '';
+        if (current() === 'auto' && /[\r\n]/.test(t.replace(/[\r\n]+$/, ''))) { e.preventDefault(); readOverride = null; toTextBox(t); go(); return; }
+        setTimeout(go, 0);
+      });
       $('scratch-text').addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); go(); } });
       $('scratch-text').addEventListener('paste', () => setTimeout(go, 0));
       // Load file… / drop a file on the box: its text goes in the box and through the same parse (TEXT_CAP applies)
       async function loadFile(file) {
         if (!file) return;
         if (file.size > TEXT_CAP * 4) { const fx = $('scratch-fixit'); fx.textContent = `${file.name} is ${Math.round(file.size / 1024).toLocaleString()} KB — the Scratch Pad takes up to ${TEXT_CAP.toLocaleString()} characters.`; fx.hidden = false; return; }
-        $('scratch-text').value = await file.text();
+        const t = await file.text();
+        if (current() === 'auto') { readOverride = null; toTextBox(t); } else $('scratch-text').value = t;
         go();
         status(`Loaded ${file.name} (${$('scratch-text').value.replace(/\r?\n$/, '').split('\n').length.toLocaleString()} lines).`);
       }
@@ -301,15 +444,16 @@
       $('scratch-text').addEventListener('drop', (e) => { const f = e.dataTransfer && e.dataTransfer.files[0]; $('scratch-text').classList.remove('drop'); if (f) { e.preventDefault(); loadFile(f); } });
       // Tab / Enter / Backspace indent like a Python editor, undoably; Esc then Tab leaves; Ctrl/Cmd+Enter runs (editor-keys.js)
       attachPythonKeys($('scratch-code'), { onRun: () => $('ctl-run').click() });
-      const reset = (type) => { lastShown = null; $('scratch-input').value = ''; $('scratch-text').value = ''; $('scratch-input').placeholder = PLACEHOLDER[type];
-        $('scratch-input').hidden = type === 'text'; $('scratch-text').hidden = type !== 'text'; $('scratch-load').hidden = type !== 'text';
-        $('ctl-record-setup').parentElement.hidden = type !== 'text';   // skip_setup is the Text type's (a big pasted input) $('scratch-fixit').hidden = true; $('scratch-help').textContent = HELP[type];
+      const reset = (type) => { lastShown = null; readOverride = null; $('scratch-input').value = ''; $('scratch-text').value = ''; $('scratch-input').placeholder = PLACEHOLDER[type];
+        $('scratch-input').hidden = type === 'text'; $('scratch-text').hidden = type !== 'text'; $('scratch-load').hidden = type !== 'text' && type !== 'auto';
+        $('ctl-record-setup').parentElement.hidden = type !== 'text';   // skip_setup is the Text type's (a big pasted input), and Auto's once text is pasted
+        $('scratch-fixit').hidden = true; $('scratch-readas').hidden = true; $('scratch-help').textContent = HELP[type];
         $('scratch-render').replaceChildren(Object.assign(el('p', 'muted', 'Your structure will appear here.'), { id: 'scratch-empty' })); };
       for (const b of types) b.addEventListener('click', () => {
         for (const o of types) { o.className = o === b ? 'btn' : 'btn ghost'; o.setAttribute('aria-checked', String(o === b)); }
         document.body.dataset.scratchType = b.dataset.type; reset(b.dataset.type);
       });
-      document.body.dataset.scratchType = 'list';
+      document.body.dataset.scratchType = 'auto';
       // ---- Scratch S6: Run. The editor's code (whatever it holds — the S4/S5 pre-fill defines the input) goes to
       // the in-browser worker's tracer via the shim, route api/scratch-trace (1,000-step cap; routes.py). The stream
       // is kept on the page (window.scratchRun) for S7's playback; Run ends showing step 0. The shim is imported on
@@ -628,7 +772,7 @@
         const head = el('p', 'muted'); head.id = 'scratch-list-head';
         if (f.kind === 'grid') { drawGrid(k, L, f, head); return; }
         if (f.kind === 'set') { drawSet(k, L, f, head); return; }
-        if (!f.values) { head.textContent = `${L.name} isn't ${current() === 'string' ? 'a string' : 'a list'} at this step${(run.steps[k].after || {})[L.name] === undefined ? ' — not defined yet' : ''}.`; box.replaceChildren(head); return; }
+        if (!f.values) { head.textContent = `${L.name} isn't ${run.shownAs === 'string' ? 'a string' : 'a list'} at this step${(run.steps[k].after || {})[L.name] === undefined ? ' — not defined yet' : ''}.`; box.replaceChildren(head); return; }
         if (f.values.length > CAP) { overCap(head, L.name, f.values.length, CAP, 'value'); box.replaceChildren(head); return; }   // S14: run-time cap
         const unit = f.kind === 'str' ? 'character' : 'value';   // sp18
         const type = f.kind === 'tuple' ? 'tuple, ' : f.kind === 'deque' ? `deque${f.maxlen != null ? ` (maxlen ${f.maxlen})` : ''}, ` : '';
@@ -996,10 +1140,10 @@
       // Every frame also emits stage-contract v2 events (node_add, edge_add, node_current, node_visit, edge_skip)
       // into run.graph.events, framed by scene_open … scene_close, so the stream can be checked by stage_check.py.
       const nodeLabel = (r) => noAddress(/^'.*'$|^".*"$/.test(r) ? r.slice(1, -1) : r);
-      function adjacency(repr) {      // dict-of-lists repr → Map(node → [targets]) of reprs, or null
-        const es = dictEntries(repr); if (!es) return null;
+      function adjacency(repr) {      // dict-of-lists repr → Map(node → [targets]) of reprs, or null (a defaultdict, and set / tuple values, too)
+        const d = dictLike(repr), es = d && d.entries; if (!es) return null;
         const m = new Map();
-        for (const [k, v] of es) { const t = topItems(v); if (!t) return null; m.set(k, t); }
+        for (const [k, v] of es) { const t = topItems(v) || tupleItems(v.trim()) || setItems(v.trim()); if (!t) return null; m.set(k, t); }
         return m;
       }
       function setItems(repr) {        // "{'a', 'b'}" / "set()" → reprs, or null
@@ -1822,7 +1966,7 @@
         $('scratch-vars-body').replaceChildren(el('p', 'muted', 'Run your code to see every variable, step by step.'));
         $('scratch-stackwrap').replaceChildren();   // S13
         $('scratch-output').hidden = true; $('scratch-stdout').textContent = '';   // sp24: no stale output after Stop / Edit / a new Run
-        $('scratch-graph-pickrow').hidden = true;
+        $('scratch-graph-pickrow').hidden = true; $('scratch-detect').hidden = true;
         stageBack();
       }
       function stageBack() {
@@ -1872,6 +2016,62 @@
       function boundAtTop(res, name) {
         return (res.steps || []).some((st, k) => !(res.stacks && res.stacks[k] && res.stacks[k].depth > 1) && Object.prototype.hasOwnProperty.call(st.after || {}, name));
       }
+      // Graph detection (Auto, and which dict pinned Graph draws): a variable that at some step holds a dict (or
+      // defaultdict, …) whose values are all lists / sets / tuples, with at least half of all their items being keys
+      // of that same dict — an adjacency list — AND that the code looks up by a variable key or loops over
+      // (routes.py _name_usage: `adj[node]`, `for nxt in adj[node]`). Most loops, then most lookups, wins. The
+      // variable's name never decides.
+      const adjCache = new Map();
+      function adjacencyLike(repr) {
+        if (typeof repr !== 'string' || !/^\s*(?:\{|defaultdict\(|OrderedDict\()/.test(repr)) return false;
+        if (adjCache.has(repr)) return adjCache.get(repr);
+        if (adjCache.size > 5000) adjCache.clear();
+        const d = dictLike(repr);
+        let ok = !!d && d.entries.length > 0, items = 0, keyItems = 0;
+        if (ok) {
+          const keys = new Set(d.entries.map(([k]) => k));
+          for (const [, v] of d.entries) {
+            const t = v.trim(), its = topItems(t) || tupleItems(t) || setItems(t);
+            if (!its) { ok = false; break; }
+            items += its.length; keyItems += its.filter((x) => keys.has(x)).length;
+          }
+          ok = ok && items > 0 && keyItems * 2 >= items;
+        }
+        adjCache.set(repr, ok); return ok;
+      }
+      function graphNamesByUse(res) {
+        const usage = res.usage || {}, steps = res.steps || [];
+        const score = (n) => [usage[n].looped || 0, usage[n].subscripted || 0];
+        return Object.keys(usage).filter((n) => (usage[n].looped || usage[n].subscripted) && steps.some((st) => adjacencyLike((st.after || {})[n])))
+          .sort((a, b) => { const [la, sa] = score(a), [lb, sb] = score(b); return (lb + sb) - (la + sa) || lb - la; });
+      }
+      // a first guess at the graph from the code's shape (`for x in NAME[` / `for x in sorted(NAME[`), so a typical
+      // traversal is traced once; the trace still decides (graphNamesByUse)
+      function loopGuess(code) { const m = code.match(/\bfor\s+[\w\s,()]+?\s+in\s+(?:\w+\()?([A-Za-z_]\w*)\[/); return m ? m[1] : null; }
+      // Auto: the stage header names what was drawn and why
+      function showDetected(run, structure, usage, pastedUsed) {
+        const box = $('scratch-detect'); box.hidden = true;
+        if (current() !== 'auto' || !structure) return;
+        let what = null, why = null;
+        if (run.graph) {
+          const u = usage[structure];
+          what = 'a graph';
+          why = pastedUsed ? 'the graph you pasted' : u && u.looped ? `your code loops over ${u.example || `${structure}[…]`}`
+            : u && u.subscripted ? `your code looks up ${u.example || `${structure}[…]`}` : null;
+        } else if (run.list) {
+          const f = run.list.frames.find((x) => x.values || x.rows) || {};
+          const kind = f.rows ? 'grid' : f.kind === 'str' ? 'string' : f.kind || 'list';
+          what = `a ${kind}`;
+          why = pastedUsed ? 'the input you pasted' : `the first ${kind} your code sets up`;
+        }
+        if (!what) return;
+        $('scratch-detect-text').textContent = `Showing ${structure} as ${what}${why ? ` — ${why}` : ''}`;
+        box.hidden = false;
+      }
+      $('scratch-detect-change').addEventListener('click', () => {
+        const on = types.find((b) => b.getAttribute('aria-checked') === 'true') || types[0];
+        $('scratch-types').scrollIntoView({ block: 'nearest' }); on.focus();
+      });
       // opts (the step-cap card's "Run with 10,000 steps"): {code, cap}; Run itself uses the editor and the 1,000 cap
       async function run(opts = {}) {
         const code = opts.code ?? $('scratch-code').value, cap = opts.cap || STEP_CAP;
@@ -1892,23 +2092,35 @@
           // promoted (andrew's `s = "…"` + l/r loop). The worker needs the name up front for its static index users,
           // so the first request uses a guess from the code text (the first top-level `name = [ / ' / "` line); if the
           // trace then promotes a different name, the same code is traced once more with that name.
-          const ty = current(), pasted = lastShown && lastShown.type === ty && (ty === 'list' || ty === 'string' || ty === 'graph') ? lastShown.name : null;
+          // Auto: the pasted input (any type) is the program's input; Graph detection first, then the list / string
+          // promotion. A pinned type keeps its own rules, except that Graph draws the detected graph (by use, never by
+          // name) and falls back to the pasted name.
+          const ty = current(), auto = ty === 'auto', pastedType = lastShown && (auto || lastShown.type === ty) ? lastShown.type : null;
+          const pasted = pastedType === 'list' || pastedType === 'string' || pastedType === 'graph' ? lastShown.name : null;
+          const textIn = ty === 'text' || (auto && pastedType === 'text');
           // Text: the pasted text is the program's input, not a structure to draw — no list/string device (dicts and the graph picker still work)
-          const guess = ty === 'text' ? null : pasted || (ty === 'graph' ? 'graph' : staticGuess(code));
+          const guess = ty === 'text' ? null : pasted || (ty === 'graph' ? 'graph' : (auto && loopGuess(code)) || (textIn ? null : staticGuess(code)));
           const ask = async (name) => {
             inFlight += 1;
-            try { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code, pack: true }, ty === 'text' && !recBox.checked ? { skip_setup: true } : {}, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; }
+            try { const rr = await go('api/scratch-trace', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ code, pack: true }, textIn && !recBox.checked ? { skip_setup: true } : {}, name ? { structure: name } : {}, cap !== STEP_CAP ? { max_steps: cap } : {})) }); return [rr, await rr.json()]; }
             finally { inFlight -= 1; }
           };
-          let [r, res] = await ask(guess), structure = guess;
+          let [r, res] = await ask(guess), structure = guess, asGraph = false;
           // the pasted name is used only if the run binds it at the top level; code that renames it (`arr = [...]`)
           // gets the promoted variable instead, and code that uses neither gets an empty stage, never the stale paste
           const usesPasted = !!pasted && r.ok && boundAtTop(res, pasted);
-          if (r.ok && !usesPasted && ty !== 'graph' && ty !== 'text') {
-            const promoted = promote(res, code);
-            if (promoted && promoted !== guess) { [r, res] = await ask(promoted); }
-            structure = promoted || pasted;
+          if (r.ok && (auto || ty === 'graph')) {
+            const g = graphNamesByUse(res)[0] || (ty === 'graph' ? guess : auto && usesPasted && pastedType === 'graph' ? pasted : null);
+            if (g) {
+              if (g !== guess) [r, res] = await ask(g);
+              structure = g; asGraph = true;
+            }
           }
+          if (r.ok && !asGraph && !usesPasted && ty !== 'graph' && !textIn) {
+            const promoted = promote(res, code);
+            if (promoted && promoted !== structure) { [r, res] = await ask(promoted); }
+            structure = promoted || pasted;
+          } else if (!asGraph && auto && textIn) structure = null;
           if (token !== runToken) return;                      // Stop (or a newer Run) took over while this ran
           if (!r.ok) { status(`The run couldn't start: ${res.error || r.status}`); return; }
           const err = res.error || null;
@@ -1931,21 +2143,25 @@
           // S9: the list device runs for the List type, on the pasted list's name (S4 contract: nums)
           // S11: the dict device draws the first dict-like variable at the last step (null when none); a picker switches
           // between them. The graph device's own graph is not one of them.
-          window.scratchRun.dictNames = dictNames(window.scratchRun).filter((nm) => !(structure && current() === 'graph' && nm === structure));
+          window.scratchRun.dictNames = dictNames(window.scratchRun).filter((nm) => !(asGraph && nm === structure));
           window.scratchRun.dict = window.scratchRun.dictNames.length ? dictFrames(window.scratchRun, window.scratchRun.dictNames[0]) : null;
           window.scratchRun.allDictNames = window.scratchRun.dictNames;
-          window.scratchRun.graphOwn = structure && current() === 'graph' ? structure : null;   // already drawn by the Graph device
+          window.scratchRun.graphOwn = asGraph ? structure : null;   // already drawn by the Graph device
           refreshGraphPicker(window.scratchRun);   // "Draw as a graph": a dict whose values mention its own keys
-          if (structure && current() === 'graph') {   // S12: the graph device (the dict device skips the graph itself)
-            window.scratchRun.graph = buildGraphFrames(window.scratchRun, structure, res, usesPasted && lastShown && lastShown.type === 'graph' ? lastShown.nodes.map(nodeRepr) : []);
+          window.scratchRun.shownAs = asGraph ? 'graph' : ty === 'string' ? 'string' : null;
+          if (asGraph) {   // S12: the graph device (the dict device skips the graph itself)
+            window.scratchRun.graph = buildGraphFrames(window.scratchRun, structure, res, usesPasted && structure === pasted && lastShown && lastShown.type === 'graph' ? (lastShown.reprs || lastShown.nodes.map(nodeRepr)) : []);
           } else if (structure) {
             window.scratchRun.list = buildListFrames(window.scratchRun, structure);
             // S13: with no paste, code that never builds a list keeps the stage as it is. With a paste, the device
             // stays on and says the name isn't a list at that step — a run never shows the stale paste.
             if (!window.scratchRun.list.frames.some((f) => f.values || f.rows) && !pasted) window.scratchRun.list = null;
+            const first = window.scratchRun.list && window.scratchRun.list.frames.find((f) => f.values || f.rows);
+            if (auto && first && first.kind === 'str') window.scratchRun.shownAs = 'string';
             window.scratchRun.pointers = buildPointers(window.scratchRun, structure, res.index_users || []);   // S10
             window.scratchRun.cursor = buildCursor(window.scratchRun, structure);   // anim-ic
           }
+          showDetected(window.scratchRun, structure, res.usage || {}, usesPasted && structure === pasted);
           if (res.stopped === 'step_limit') status(window.scratchRun.capCalls
             ? `Stopped at the ${cap.toLocaleString()}-step limit with ${window.scratchRun.capCalls.toLocaleString()} calls stacked up. Frozen there; scrub back to watch the calls pile up.`
             : `Stopped at the ${cap.toLocaleString()}-step limit — this could be a loop that never ends, or just a long run. Frozen there; scrub back to watch it.`);
