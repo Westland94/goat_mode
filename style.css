@@ -382,6 +382,11 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-graph-live .sp-edge.tree { stroke: var(--match); stroke-width: 3.5; stroke-dasharray: none; opacity: 1; }
 .sp-graph-live .sp-head.tree { fill: var(--match); stroke: var(--match); }
 .sp-graph-live .sp-edge.tree.walked { stroke: var(--vesper); }
+/* the path from the start to the current node (its discovery parents): above the tree style, brighter and thicker */
+.sp-graph-live .sp-edge.on-path { stroke: var(--vesper); stroke-width: 5; stroke-dasharray: none; opacity: 1; }
+.sp-graph-live .sp-head.on-path { fill: var(--vesper); stroke: var(--vesper); opacity: 1; }
+.sp-graph-live .sp-node.on-path:not(.current) circle { stroke: var(--vesper); stroke-width: 3; }
+.sp-graph-live .sp-node.on-path .sp-label { fill: var(--vesper); font-weight: 700; }
 /* the check made on this step decides the edge current > neighbour: accepted (the body runs) or rejected */
 .sp-graph-live .sp-edge.check-yes { stroke: var(--match); stroke-width: 5; stroke-dasharray: none; opacity: 1; }
 .sp-graph-live .sp-head.check-yes { fill: var(--match); stroke: var(--match); opacity: 1; }
