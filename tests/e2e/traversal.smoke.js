@@ -364,6 +364,112 @@ const sameCounts = (c) => same(Object.keys(c), Object.keys(ALL1)) && Object.valu
     check(listTagged.aligned && listTagged.heights === ed.heights, 'List editor: the tag shifts no line', [listTagged, ed]);
     await page.click('#type-graph');
 
+    // ---- G4: the token moves only along edges the code took; the path from the start to the current node
+    // step forward one step at a time from the start; record each token move (data-path / data-points, the token's
+    // running keyframes as distinct positions)
+    const tokenState = (page) => page.evaluate(() => {
+      const t = document.querySelector('#scratch-graph .sp-token');
+      if (!t) return null;
+      const anim = t.getAnimations().find((a) => a.id === 'sp-motion');
+      const kf = anim ? new Set(anim.effect.getKeyframes().map((x) => x.transform)).size : 0;
+      return { k: window.scratchRun.current, at: t.dataset.token.replace(/'/g, ''), path: t.dataset.path ? t.dataset.path.replace(/'/g, '') : null, points: t.dataset.points == null ? null : Number(t.dataset.points), kf };
+    });
+    const moves = async (page) => {
+      const n = await page.evaluate(() => window.scratchRun.steps.length), out = [];
+      await goto(page, 0);
+      let at = (await tokenState(page) || {}).at;
+      for (let k = 1; k < n; k++) {
+        await page.click('#ctl-fwd');
+        const t = await tokenState(page);
+        if (t && at && t.at !== at) out.push(t);   // a move from a node (not the token's first appearance)
+        if (t) at = t.at;
+      }
+      return out;
+    };
+    const pathsOf = (ms) => ms.map((m) => m.path).join(' ');
+    const G4 = {};
+    for (const name of Object.keys(PROGS)) { await page.fill('#scratch-code', PROGS[name]); await runCode(page); G4[name] = await moves(page); }
+    for (const [name, ms] of Object.entries(G4)) {
+      check(ms.length > 0 && ms.every((m) => m.points !== null && m.points <= 2 && m.kf <= 2), `${name}: every token move uses at most 2 keyframe positions (one edge, or a fade)`, ms.filter((m) => !(m.points <= 2 && m.kf <= 2)));
+      check(ms.every((m) => /^(edge|back):\w>\w$|^fade$/.test(m.path)), `${name}: every move is recorded as edge / back / fade`, ms.map((m) => m.path));
+    }
+    // BFS: only A>B starts where the token is; popping C after finishing B (and the rest) fades, never slides back through A
+    for (const name of ['BFS', 'BFS_TUPLE']) check(pathsOf(G4[name]) === 'edge:A>B fade fade fade fade', `${name}: token moves edge:A>B, then fades for C D E F`, pathsOf(G4[name]));
+    check(pathsOf(G4.DFS_REC) === 'edge:A>B edge:B>D edge:D>F back:F>D back:D>B back:B>A edge:A>C edge:C>E back:E>C back:C>A',
+      'DFS_REC: calls travel their edge, returns travel back up the tree edge (back:F>D …)', pathsOf(G4.DFS_REC));
+    check(pathsOf(G4.DFS_STACK) === 'edge:A>C edge:C>E edge:E>F fade fade fade fade',
+      'DFS_STACK: A>C C>E E>F travel; the C>D pop from F, the rejected F pop, the A>B pop and the rejected D pop fade', pathsOf(G4.DFS_STACK));
+    const rejK = DFS_STACK.rejectedNow.map(([k]) => k);
+    check(rejK.every((k) => G4.DFS_STACK.some((m) => m.k === k && m.path === 'fade')), 'DFS_STACK: each rejected pop fades', [rejK, G4.DFS_STACK]);
+    // a scrubber jump and a step back fade (BFS: from the first step at A to the B pop is several steps; then one step back)
+    await page.fill('#scratch-code', PROGS.BFS);
+    await runCode(page);
+    const kB = BFS.per.find((f) => f.arrival && f.cur === 'B').k;
+    await goto(page, BFS.per.find((f) => f.cur === 'A').k);
+    await goto(page, kB);
+    let ts = await tokenState(page);
+    check(ts.at === 'B' && ts.path === 'fade' && ts.kf <= 2, 'BFS: a scrubber jump onto the B pop fades (no travel)', ts);
+    await page.click('#ctl-back');
+    ts = await tokenState(page);
+    check(ts.at === 'A' && ts.path === 'fade', 'BFS: stepping back from B to A fades', ts);
+    await page.click('#ctl-fwd');
+    ts = await tokenState(page);
+    check(ts.at === 'B' && ts.path === 'edge:A>B' && ts.points === 2, 'BFS: stepping forward onto the B pop travels A>B', ts);
+
+    // the path to the start, per frame (from discovery parents / the call chain) and drawn
+    const pathAt = (page) => page.evaluate(() => {
+      const R = window.scratchRun, f = R.graph.frames[R.current], u = (r) => String(r).replace(/'/g, '');
+      return { nodes: f.pathNodes.map(u).join(' → '), path: f.path.map((e) => e.split('>').map(u).join('>')),
+        head: document.getElementById('scratch-graph-head').textContent,
+        edges: [...document.querySelectorAll('#scratch-graph .sp-edge.on-path')].map((x) => x.dataset.edge.replace(/'/g, '')),
+        heads: document.querySelectorAll('#scratch-graph .sp-head.on-path').length,
+        onNodes: [...document.querySelectorAll('#scratch-graph .sp-node.on-path')].map((x) => x.dataset.node.replace(/'/g, '')) };
+    });
+    const PATHS = { BFS: { E: 'A C E', F: 'A B D F' }, BFS_TUPLE: { E: 'A C E', F: 'A B D F' }, DFS_REC: { F: 'A B D F', E: 'A C E' }, DFS_STACK: { D: 'A C D', B: 'A B' } };
+    for (const [name, want] of Object.entries(PATHS)) {
+      await page.fill('#scratch-code', PROGS[name]);
+      await runCode(page);
+      for (const [node, nodes] of Object.entries(want)) {
+        await goto(page, out[name].per.find((f) => f.arrival && f.cur === node).k);
+        const p = await pathAt(page), ns = nodes.split(' '), es = ns.slice(1).map((n, i) => `${ns[i]}>${n}`);
+        check(p.nodes === ns.join(' → ') && same(p.path, es), `${name}: at the ${node} arrival f.path = ${ns.join(' → ')}`, p);
+        check(p.head.endsWith(` · path ${ns.join(' → ')}`), `${name}: header ends "· path ${ns.join(' → ')}"`, p.head);
+        check(same(p.edges, es) && p.heads === es.length && same(p.onNodes, ns), `${name}: .on-path edges ${es.join(' ')} and nodes ${nodes}`, p);
+      }
+    }
+    // the start itself: a one-node path draws nothing and says nothing
+    await page.fill('#scratch-code', PROGS.BFS);
+    await runCode(page);
+    await goto(page, lastA(BFS).k);
+    let p0 = await pathAt(page);
+    check(p0.nodes === 'A' && !/path/.test(p0.head) && !p0.edges.length && !p0.onNodes.length, 'BFS: at A, no path suffix and no .on-path marks', p0);
+    // DFS_REC: after F returns to D, the path is the call chain A → B → D
+    await page.fill('#scratch-code', PROGS.DFS_REC);
+    await runCode(page);
+    const kBack = (await page.evaluate(() => window.scratchRun.graph.frames.findIndex((f) => f.returned)));
+    await goto(page, kBack);
+    p0 = await pathAt(page);
+    check(p0.nodes === 'A → B → D' && /\(back\) · path A → B → D$/.test(p0.head), 'DFS_REC: back at D after F, path A → B → D', p0);
+
+    // reduced motion: nothing animates, the move is still recorded, the path highlight is static
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.fill('#scratch-code', PROGS.BFS);
+    await runCode(page);
+    const kF2 = BFS.per.find((f) => f.arrival && f.cur === 'F').k;
+    await goto(page, kF2 - 1);
+    await page.click('#ctl-fwd');
+    const rm = await page.evaluate(() => ({ anims: document.querySelectorAll('#scratch-graph *').length && [...document.querySelectorAll('#scratch-graph *')].reduce((n, x) => n + x.getAnimations().filter((a) => a.id === 'sp-motion').length, 0),
+      path: document.querySelector('#scratch-graph .sp-token').dataset.path, edges: document.querySelectorAll('#scratch-graph .sp-edge.on-path').length }));
+    check(rm.anims === 0 && rm.path === 'fade' && rm.edges === 3, 'reduced motion: no token / fill animation, the path (3 edges) still drawn', rm);
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    if (SHOTS) {
+      await page.fill('#scratch-code', PROGS.BFS);
+      await runCode(page);
+      await goto(page, kF2);
+      await page.waitForTimeout(600);
+      await (await page.$('#scratch-render')).screenshot({ path: require('path').join(SHOTS, 'bfs-f-path.png') });
+    }
+
     // ---- D: recursive DFS otherwise as before
     check(DFS_REC.returns === 5, 'DFS_REC: five returns shown as back', DFS_REC.returns);
 

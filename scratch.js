@@ -1057,6 +1057,7 @@
         const ev = [{ type: 'scene_open', title: 'Scratch Pad', job: 'your code, on the map' }];
         const nid = (n) => `node:${nodeLabel(n)}`, M = `map:${G}`;
         const added = new Set(), addedE = new Set(), visited = new Set(), counts = new Map(), skipped = new Set(), tree = [];
+        const parentOf = new Map();   // node → the node it was last walked to from (its discovery parent / caller)
         let curVar = null, prevCur = null, pending = null, rejecting = false, events = 0, capped = false;
         let model = [], modelRepr = null, popped = null;   // the frontier's copies [{key, node, parent}] as last seen
         const skip = (a, b) => { const e = `${a}>${b}`; if (!skipped.has(e)) { skipped.add(e); ev.push({ type: 'edge_skip', map: M, from: nid(a), to: nid(b) }); } };
@@ -1107,7 +1108,8 @@
           if (moved) {
             rejecting = false;
             const call = entry.has(st.line) && k > 0 && !!steps[k - 1].calls;
-            if (call && prevCur && m && (m.get(prevCur) || []).includes(cur)) f.walked = `${prevCur}>${cur}`;
+            let from = null;
+            if (call && prevCur && m && (m.get(prevCur) || []).includes(cur)) { from = prevCur; f.walked = `${prevCur}>${cur}`; }
             ev.push({ type: 'node_current', map: M, id: nid(cur) });
             if (entry.has(st.line) || before[curVar] !== after[curVar]) {
               if (!entry.has(st.line) && rejectedPop(k)) { rejecting = true; f.rejectedNow = true; }
@@ -1115,7 +1117,8 @@
             }
             else f.returned = true;   // current changed with no call / reassignment: a return (backtracking)
             // an accepted pop walks from the popped copy's parent (the node current when that copy was pushed)
-            if (f.arrival && !f.walked && popped && popped.node === cur && popped.parent) f.walked = `${popped.parent}>${cur}`;
+            if (f.arrival && !f.walked && popped && popped.node === cur && popped.parent) { from = popped.parent; f.walked = `${from}>${cur}`; }
+            if (from !== null) parentOf.set(cur, from);
             popped = null;
             if (pending && f.walked !== pending.join('>')) skip(...pending);
             pending = null;
@@ -1135,6 +1138,10 @@
             if (prevCur && cand !== prevCur && visited.has(cand) && m && (m.get(prevCur) || []).includes(cand) && !skipped.has(`${prevCur}>${cand}`)) pending = [prevCur, cand];
           }
           f.visited = [...visited]; f.counts = Object.fromEntries(counts); f.skipped = [...skipped]; f.tree = [...tree];
+          // the path to the start: the current node's discovery parents back to the root of its tree
+          f.pathNodes = []; f.path = [];
+          for (let n = cur; n != null && !f.pathNodes.includes(n); n = parentOf.get(n)) f.pathNodes.unshift(n);
+          f.pathNodes.slice(1).forEach((n, i) => f.path.push(`${f.pathNodes[i]}>${n}`));
           const waitSet = new Set(f.waiting);
           f.states = {};
           for (const n of order) {
@@ -1166,22 +1173,22 @@
         const mk = (tag, attrs, parent = svg) => { const n = document.createElementNS(NS, tag); for (const [a, v] of Object.entries(attrs)) n.setAttribute(a, v); parent.append(n); return n; };
         const pos = {}; Gr.order.forEach((n, i) => { const a = -Math.PI / 2 + 2 * Math.PI * i / Math.max(1, Gr.order.length); pos[n] = [CX + RAD * Math.cos(a), CY + RAD * Math.sin(a)]; });
         const present = new Set(f.present), live = new Set(f.edges.map(([a, b]) => `${a}>${b}`)), skipped = new Set(f.skipped), visited = new Set(f.visited), an = f.animate;
-        const tree = new Set(f.tree), filled = graphFilled(f);
+        const tree = new Set(f.tree), filled = graphFilled(f), onPath = new Set(f.path), pathNodes = new Set(f.pathNodes.length > 1 ? f.pathNodes : []);
         const gE = mk('g', { class: 'sp-edges' }), gN = mk('g', { class: 'sp-nodes' });
         for (const [a, b] of Gr.edgeOrder) {
           if (!(a in pos) || !(b in pos)) continue;   // S14: an edge to a node outside the drawn slots
           const e = `${a}>${b}`, chk = f.check && f.check.edge === e ? (f.check.value ? ' check-yes' : ' check-no') : '';
-          const cls = ['sp-edge', live.has(e) ? '' : 'pending', skipped.has(e) ? 'skipped' : '', tree.has(e) ? 'tree' : '', an && f.walked === e ? 'walked' : '', an && f.newEdges.includes(e) ? 'added' : ''].filter(Boolean).join(' ') + chk;
+          const cls = ['sp-edge', live.has(e) ? '' : 'pending', skipped.has(e) ? 'skipped' : '', tree.has(e) ? 'tree' : '', onPath.has(e) ? 'on-path' : '', an && f.walked === e ? 'walked' : '', an && f.newEdges.includes(e) ? 'added' : ''].filter(Boolean).join(' ') + chk;
           const [x1, y1] = pos[a], [x2, y2] = pos[b];
           if (a === b) { mk('circle', { cx: x1, cy: y1 - R - 8, r: 9, class: cls + ' sp-loop', 'data-edge': e }, gE); continue; }
           const d = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / d, uy = (y2 - y1) / d;
           mk('line', { x1: x1 + ux * (R + 3), y1: y1 + uy * (R + 3), x2: x2 - ux * (R + 3), y2: y2 - uy * (R + 3), class: cls, 'data-edge': e }, gE);
-          mk('circle', { cx: x2 - ux * (R + 7), cy: y2 - uy * (R + 7), r: 4, class: 'sp-head' + (live.has(e) ? '' : ' pending') + (skipped.has(e) ? ' skipped' : '') + (tree.has(e) ? ' tree' : '') + chk }, gE);
+          mk('circle', { cx: x2 - ux * (R + 7), cy: y2 - uy * (R + 7), r: 4, class: 'sp-head' + (live.has(e) ? '' : ' pending') + (skipped.has(e) ? ' skipped' : '') + (tree.has(e) ? ' tree' : '') + (onPath.has(e) ? ' on-path' : '') + chk }, gE);
         }
         for (const n of Gr.order) {
           const c = f.counts[n] || 0, isCur = f.cur === n;
           const state = f.states[n] || '';
-          const cls = ['sp-node', present.has(n) ? '' : 'pending', filled.has(n) ? 'visited' : '', state && !isCur ? `st-${state}` : '', isCur ? 'current' : '', c >= 2 ? 'revisited' : '', isCur && an && f.arrival && c >= 2 ? 'revisit-now' : '', isCur && an && f.rejectedNow ? 'rejected' : '', an && f.newNodes.includes(n) ? 'added' : ''].filter(Boolean).join(' ');
+          const cls = ['sp-node', present.has(n) ? '' : 'pending', filled.has(n) ? 'visited' : '', state && !isCur ? `st-${state}` : '', isCur ? 'current' : '', pathNodes.has(n) ? 'on-path' : '', c >= 2 ? 'revisited' : '', isCur && an && f.arrival && c >= 2 ? 'revisit-now' : '', isCur && an && f.rejectedNow ? 'rejected' : '', an && f.newNodes.includes(n) ? 'added' : ''].filter(Boolean).join(' ');
           const [x, y] = pos[n]; const g = mk('g', { class: cls, 'data-node': nodeLabel(n), 'data-visits': c, 'data-state': state, 'data-motion': `node:${nodeLabel(n)}` }, gN);
           mk('circle', { cx: x, cy: y, r: R }, g);
           // anim-4: the visited fill, deepening with each visit (1 → .48, 2 → .66, 3+ → .84); animated, never snapped.
@@ -1199,18 +1206,23 @@
         }
         const curTxt = !f.cur ? '' : f.rejected ? ` · at ${nodeLabel(f.cur)} (${visited.has(f.cur) ? 'already seen — ' : ''}skipped)`
           : ` · at ${nodeLabel(f.cur)}${f.counts[f.cur] >= 2 ? ` (visit ${f.counts[f.cur]} — again)` : ''}${f.returned ? ' (back)' : ''}`;
-        const head = el('p', 'muted', `${Gr.name} — ${f.present.length} node${f.present.length === 1 ? '' : 's'}, ${f.edges.length} edge${f.edges.length === 1 ? '' : 's'} · step ${k + 1}${curTxt}` + (f.cappedFrom ? ' · animations off (400-event cap)' : ''));
+        const pathTxt = f.pathNodes.length > 1 ? ` · path ${f.pathNodes.map(nodeLabel).join(' → ')}` : '';
+        const head = el('p', 'muted', `${Gr.name} — ${f.present.length} node${f.present.length === 1 ? '' : 's'}, ${f.edges.length} edge${f.edges.length === 1 ? '' : 's'} · step ${k + 1}${curTxt}${pathTxt}` + (f.cappedFrom ? ' · animations off (400-event cap)' : ''));
         head.id = 'scratch-graph-head';
         const prev = $('scratch-dict');
         box.replaceChildren(head, svg);
         if (f.frontier) box.append(frontierStrip(f.frontier));
         if (prev) box.append(prev);
-        graphMotion(Gr, f, pos, svg);   // anim-4
+        graphMotion(Gr, f, pos, svg, k);   // anim-4
       }
-      // anim-4: graph motion between two drawn steps (any direction / distance), on the shared tokens.
-      //  - The token travels ALONG EDGES from the node it was on to the node it's on now: the shortest path over the map's
-      //    edges (either direction — a return walks back down the edge it came up), never a straight cut across the map.
-      //    Keyframes sit on the path's nodes, offsets split by distance (even speed); transforms are SVG user units.
+      // anim-4: graph motion between two drawn steps, on the shared tokens.
+      //  - The token only travels an edge the code took, and only when stepping forward by exactly one step:
+      //      edge:a>b — this step walked a>b (a call, or an accepted pop from its discovery parent) and the token was on a;
+      //      back:b>a — a return from b to a, where a>b is a tree edge (back up the edge it came down).
+      //    Anything else fades out where it was and in where it is now, never drawn between: a walked edge that starts
+      //    somewhere else (BFS popping C after finishing B), a rejected pop, a jump, a step back, a node with no edge.
+      //    The choice is kept on the token as data-path ('edge:A>B' | 'back:F>D' | 'fade', labels) and data-points
+      //    (the token's keyframe positions: 2 for a travel, 0 for a fade).
       //  - Each visited fill animates from its previous level to the new one (appearing from 0 the first time).
       const fillLevel = (c) => Math.min(0.84, 0.3 + 0.18 * Math.max(1, c));
       const graphFilled = (f) => new Set(Object.keys(f.states || {}).filter((n) => f.states[n] === 'done' || (f.states[n] === 'current' && f.counts[n])));
@@ -1237,38 +1249,30 @@
         if (p && p.kind === 'list') return `[${p.items.map(nodeLabel).join(', ')}]`;
         return nodeLabel(key);
       }
-      function graphPath(Gr, pos, a, b) {
-        const adj = new Map();
-        for (const [x, y] of Gr.edgeOrder) if (pos[x] && pos[y]) { (adj.get(x) || adj.set(x, []).get(x)).push(y); (adj.get(y) || adj.set(y, []).get(y)).push(x); }
-        const prev = new Map([[a, null]]), q = [a];
-        while (q.length) { const u = q.shift(); if (u === b) break; for (const v of adj.get(u) || []) if (!prev.has(v)) { prev.set(v, u); q.push(v); } }
-        if (!prev.has(b)) return null;   // sp30: no route on the map (a disconnected island) — the caller fades instead of sliding
-        const path = []; for (let u = b; u !== null; u = prev.get(u)) path.unshift(u); return path;
+      function tokenRoute(Gr, f, last, k) {
+        const a = last.tok, b = f.cur, has = (x, y) => Gr.edgeOrder.some(([p, q]) => p === x && q === y);
+        if (last.k !== k - 1 || f.rejectedNow) return null;
+        if (f.walked === `${a}>${b}` && has(a, b)) return `edge:${nodeLabel(a)}>${nodeLabel(b)}`;
+        if (f.returned && (f.tree || []).includes(`${b}>${a}`) && has(b, a)) return `back:${nodeLabel(a)}>${nodeLabel(b)}`;
+        return null;
       }
-      function graphMotion(Gr, f, pos, svg) {
+      function graphMotion(Gr, f, pos, svg, k) {
         const last = Gr.lastDrawn, dur = motionMs(), easing = motionToken('--motion-ease') || 'ease';
         const levels = {}; for (const n of graphFilled(f)) levels[n] = fillLevel(f.counts[n] || 0);
-        Gr.lastDrawn = { tok: f.cur, levels };
-        if (!last || dur <= 0) return;
+        Gr.lastDrawn = { tok: f.cur, levels, k };
+        if (!last) return;
         const tok = svg.querySelector('.sp-token');
         if (tok && last.tok && last.tok !== f.cur && pos[last.tok]) {
-          const route = graphPath(Gr, pos, last.tok, f.cur), [fx, fy] = pos[f.cur];
-          if (!route) {
-            // sp30 (fix F6): no route between the two nodes — never slide across empty map. The token fades out where it
-            // was, then fades in where it is now; it is never drawn between the two.
-            const [ox, oy] = pos[last.tok], away = `translate(${ox - fx}px, ${oy - fy}px)`;
-            tok.animate([{ transform: away, opacity: 1, offset: 0 }, { transform: away, opacity: 0, offset: 0.5 }, { transform: 'none', opacity: 0, offset: 0.5 }, { transform: 'none', opacity: 1, offset: 1 }],
-              { duration: dur, easing: 'linear', id: 'sp-motion' });
-            tok.dataset.path = 'fade';
-          } else {
-            const path = route.map((n) => pos[n]);
-            const seg = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1])), total = seg.reduce((x, y) => x + y, 0) || 1;
-            let acc = 0;
-            const frames = path.map((p, i) => { if (i) acc += seg[i - 1]; return { transform: `translate(${p[0] - fx}px, ${p[1] - fy}px)`, offset: i === path.length - 1 ? 1 : acc / total }; });
-            tok.animate(frames, { duration: dur, easing, id: 'sp-motion' });
-            tok.dataset.path = path.length;
-          }
+          const route = tokenRoute(Gr, f, last, k), [fx, fy] = pos[f.cur], [ox, oy] = pos[last.tok], away = `translate(${ox - fx}px, ${oy - fy}px)`;
+          tok.dataset.path = route || 'fade';
+          tok.dataset.points = route ? 2 : 0;
+          // the single edge, straight from the old node to this one
+          if (dur > 0 && route) tok.animate([{ transform: away }, { transform: 'none' }], { duration: dur, easing, id: 'sp-motion' });
+          // no edge the code took between the two: fade out where it was, then in where it is now (sp30)
+          else if (dur > 0) tok.animate([{ transform: away, opacity: 1, offset: 0 }, { transform: away, opacity: 0, offset: 0.5 }, { transform: 'none', opacity: 0, offset: 0.5 }, { transform: 'none', opacity: 1, offset: 1 }],
+            { duration: dur, easing: 'linear', id: 'sp-motion' });
         }
+        if (dur <= 0) return;
         for (const c of svg.querySelectorAll('.sp-fill')) {
           const n = Gr.order.find((m) => nodeLabel(m) === c.dataset.fill), from = (last.levels && last.levels[n]) || 0, to = levels[n];
           if (Math.abs(from - to) > 0.001) c.animate([{ fillOpacity: from }, { fillOpacity: to }], { duration: dur, easing, id: 'sp-motion' });
@@ -1485,7 +1489,11 @@
           const u = el('p', 'muted sp-dep-unused', `Not needed for ${D.roots.map(lbl).join(', ')}: ${shown}`); u.id = 'scratch-dep-unused'; u.dataset.count = D.unused.length; parts.push(u);
         }
         box.replaceChildren(...parts); if (keep) box.append(keep);
-        graphMotion(D, { cur: f.cur, visited: [], counts: {} }, pos, svg);
+        // the token's move: a call down the edge into the new node, or a return back up the edge it came down
+        const pc = k > 0 ? D.frames[k - 1].chain : [], ch = f.chain, pcur = pc[pc.length - 1];
+        const walked = ch.length === pc.length + 1 && ch[ch.length - 2] === pcur ? `${pcur}>${f.cur}` : null;
+        const back = pc.length === ch.length + 1 && pc[pc.length - 2] === f.cur;
+        graphMotion(D, { cur: f.cur, visited: [], counts: {}, walked, returned: back, tree: back ? [`${f.cur}>${pcur}`] : [] }, pos, svg, k);
       }
       // A big graph (> DEP_SMALL needed nodes) sits in a fixed-height viewport: the SVG's viewBox is a window
       // {x, y, w, h} onto the layout, kept on the graph (D.view) so it survives the per-step rebuild. Drag pans, the
