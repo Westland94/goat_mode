@@ -68,6 +68,8 @@ async function runCode(page) {
   await page.click('#ctl-run');
   await page.waitForFunction(() => !document.getElementById('ctl-run').disabled
     && /^(Ran|Still|Stopped|The|Python|\w+Error|\w+ on line)/.test(document.getElementById('scratch-status').textContent), null, { timeout: 120000 });
+  // these checks step line by line: a traversal opens stepping by events (events.smoke.js), so switch to Lines
+  if (await page.isVisible('#step-lines')) await page.click('#step-lines');
   return page.textContent('#scratch-status');
 }
 const goto = (page, k) => page.evaluate((i) => { const s = document.getElementById('scratch-scrub'); s.value = String(i); s.dispatchEvent(new Event('input')); }, k);
