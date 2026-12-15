@@ -15,7 +15,7 @@ This repo is edited directly. Any sync of `app/` from another repo is not part o
 | `index.html` | The app page (lessons + arena). Loads `style.css`, Montserrat from Google Fonts, `shim/goat-shim.mjs`, `editor-keys.js`, then `app.js` |
 | `app.js` | The app |
 | `scratch.html` | The Scratch Pad page. Loads `style.css`, Montserrat from Google Fonts, then `editor-keys.js` and `scratch.js` (both deferred, in that order); the shim is imported on first use |
-| `scratch.js` | The Scratch Pad's script. Input types: List, String, Dict, Graph, Text (a multi-line puzzle input, pasted or loaded from a file, up to 200,000 characters). After a run, "Draw as a graph" draws any dict whose values mention its own keys as a dependency graph that follows your recursion |
+| `scratch.js` | The Scratch Pad's script. "Show as" Auto (the default) works out from the code and the run what to draw — a dict of lists the code loops over or looks up by key is a graph, else the first list or string — and reads whatever is pasted in the optional input box; List, String, Dict, Graph, Text (a multi-line puzzle input, pasted or loaded from a file, up to 200,000 characters) pin a type. After a run, "Draw as a graph" draws any dict whose values mention its own keys as a dependency graph that follows your recursion |
 | `editor-keys.js` | Python-friendly keys for the code editors (Tab, Enter, Backspace indent; undoable; Esc then Tab leaves), used by `index.html` and `scratch.html` |
 | `stage.html` | The stage page: a problem's kit scene (Rive), or "watch your run" replays drawn in SVG |
 | `style.css` | Styles (used by `index.html` and `scratch.html`) |
@@ -47,7 +47,7 @@ Then open `http://127.0.0.1:8000/` (or `/scratch.html`). The first load takes a 
 ## Time limits
 - **Lesson routes** (checks, evaluate, trace, ...): every trace stops itself after `LESSON_TIME_LIMIT` (1.5 s, `worker/routes.py`) and becomes the usual Timeout result for that trace only, so one slow check doesn't fail the others.
 - **Scratch Pad** (`/api/scratch-trace`): a run stops after 1.5 s per 1,000 steps asked (so 1.5 s for a normal Run, 10 s for "Run with 10,000 steps") and keeps the steps it has. The shim's clock for it is that budget + 2 s.
-- **Big inputs on the Scratch Pad:** with the Text type, the lines before the first call into your own functions (reading the input) run unrecorded unless "Record setup too" is ticked. Scratch snapshots keep values up to 250,000 characters (lessons: 2,000), reuse the repr of a value that hasn't changed, and travel as one table of distinct strings that the shim unpacks.
+- **Big inputs on the Scratch Pad:** with the Text type (or text pasted in Auto), the lines before the first call into your own functions (reading the input) run unrecorded unless "Record setup too" is ticked. Scratch snapshots keep values up to 250,000 characters (lessons: 2,000), reuse the repr of a value that hasn't changed, and travel as one table of distinct strings that the shim unpacks.
 - **The shim's clock** is the backstop for code that never reaches its next step: 2 s × the number of traces the call may run (one per check, 10 when the request doesn't say). Past it, the worker is replaced and the call gets the Timeout result.
 
 ## Where progress lives
@@ -75,6 +75,7 @@ Then open `http://127.0.0.1:8000/` (or `/scratch.html`). The first load takes a 
   - `node devices.smoke.js`: the stage's Counter / defaultdict / OrderedDict cards, deques and tuples, grids, sets (`SHOTS=<dir>` saves screenshots).
   - `node graphdeps.smoke.js`: the Text input (multi-line puzzle text) (pasted or loaded from a file, full-size inputs) and "Draw as a graph": a picked dict drawn in layers, with zoom / pan / Follow for big graphs, following the recursion (waiting calls gray, base cases green, resolved values, cache hits) (`SHOTS=<dir>` saves screenshots).
   - `node traversal.smoke.js`: Graph mode over BFS, recursive DFS, stack DFS and BFS with (node, dist) tuples: walked edges only on calls, rejected neighbour checks shown as skipped, a popped-and-rejected node (`continue`) not counted as a visit.
+  - `node autodetect.smoke.js`: Auto (the default): with no type picked, Run draws a dict of lists the code loops over or looks up by key as a graph (whatever it's called), else the first list or string, and says what it showed and why; the one optional input box reads edges, a dict of lists, values, a word, several lines or Python code, with a "Read as…" override (`SHOTS=<dir>` saves screenshots).
   - `node editor.smoke.js`: the code editors' Tab / Shift+Tab / Enter / Backspace, undo, Esc then Tab, Ctrl+Enter.
   - `node layout.smoke.js`: the Scratch Pad layout at 1280×720, 1440×900 and 390×844 (`SHOTS=<dir>` saves screenshots).
   - `node mechanics.smoke.js`: Scratch Pad run mechanics (boot status, Stop, Play speed, keyboard stepping, slow runs).

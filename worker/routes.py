@@ -201,6 +201,51 @@ def _frontier(code, users):
             for fr in sorted(found.values(), key=lambda fr: min(fr["pop_lines"]))]
 
 
+USAGE_EXAMPLE_CAP = 40
+
+
+def _name_usage(code):
+    """How the code reads each name, static: {name: {looped, subscripted, example}}.
+    looped — loops (for statements and comprehensions) whose iterable holds `name[...]` (`for nxt in adj[node]`,
+             `for nxt in sorted(adj[node])`); subscripted — `name[...]` whose key reads a variable (`adj[node]`, not
+             `adj['A']`); example — the source of the first such loop iterable's `name[...]` (else the first such
+             subscript), at most USAGE_EXAMPLE_CAP characters. The page picks which dict to draw as a graph from
+             these counts and the values the trace shows, never from the names themselves."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return {}
+    out, loop_ex, sub_ex = {}, {}, {}
+
+    def entry(name):
+        return out.setdefault(name, {"looped": 0, "subscripted": 0, "example": None})
+
+    def keep(store, name, node):
+        at = (node.lineno, node.col_offset)
+        if name not in store or at < store[name][0]:
+            store[name] = (at, node)
+
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.comprehension)):
+            seen = set()
+            for sub in ast.walk(node.iter):
+                if isinstance(sub, ast.Subscript) and isinstance(sub.value, ast.Name):
+                    keep(loop_ex, sub.value.id, sub)
+                    seen.add(sub.value.id)
+            for name in seen:
+                entry(name)["looped"] += 1
+        elif isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) \
+                and any(isinstance(n, ast.Name) for n in ast.walk(node.slice)):
+            entry(node.value.id)["subscripted"] += 1
+            keep(sub_ex, node.value.id, node)
+    for name, u in out.items():
+        node = (loop_ex.get(name) or sub_ex.get(name) or (None, None))[1]
+        text = " ".join((ast.get_source_segment(code, node) or "").split()) if node is not None else ""
+        u["example"] = (text[:USAGE_EXAMPLE_CAP - 1] + "…" if len(text) > USAGE_EXAMPLE_CAP else text) or None
+    return out
+
+
 BRANCH_TEST_CAP = 60
 
 
@@ -542,6 +587,7 @@ def _post(route, body, prog, today):
             result["stacks"] = stacks
             result["returns"] = {str(k): v for k, v in returns.items()}
         result["branches"] = _branches(body["code"])   # every check's lines, for which way it went at each step
+        result["usage"] = _name_usage(body["code"])   # which names are looked up / looped over by key (graph detection)
         if body.get("structure"):   # S10: Rule 1(c)'s static index users for the page's pointer inference
             result["index_users"] = _index_users(body["code"], body["structure"])
             result.update(_walk_roles(body["code"], body["structure"]))   # S12: graph walk roles
