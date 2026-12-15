@@ -112,21 +112,141 @@ def _walk_roles(code, structure):
     """Scratch S12, static: what the graph device needs besides _index_users.
     loop_users — For-loop target names whose iterable contains `structure[...]` (`for nxt in graph[node]`,
                  `for nxt in sorted(graph[node])`): the neighbour being considered.
+    loop_lines — those same loops as {line, body, var}: the `for` line, its first body line and the target. A step
+                 on `line` followed by a step on `body` (re)binds `var`: one neighbour check.
     entry_lines — the first body line of every function: a step there is a call ARRIVING at a node (a step
-                 elsewhere that changes the current node is a return, i.e. backtracking, not a visit)."""
+                 elsewhere that changes the current node is a return, i.e. backtracking, not a visit).
+    continue_lines — every `continue` statement: reached right after a pop with nothing changed in between,
+                 the popped node was rejected (`if node in seen: continue`), not visited."""
     import ast
     try:
         tree = ast.parse(code)
     except SyntaxError:
-        return {"loop_users": [], "entry_lines": []}
-    loops, entries = set(), set()
+        return {"loop_users": [], "loop_lines": [], "entry_lines": [], "continue_lines": []}
+    loops, loop_lines, entries, conts = set(), [], set(), set()
     for node in ast.walk(tree):
         if isinstance(node, (ast.For, ast.AsyncFor)) and isinstance(node.target, ast.Name):
             if any(isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == structure for n in ast.walk(node.iter)):
                 loops.add(node.target.id)
+                loop_lines.append({"line": node.lineno, "body": node.body[0].lineno, "var": node.target.id})
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
             entries.add(node.body[0].lineno)
-    return {"loop_users": sorted(loops), "entry_lines": sorted(entries)}
+        elif isinstance(node, ast.Continue):
+            conts.add(node.lineno)
+    return {"loop_users": sorted(loops), "loop_lines": sorted(loop_lines, key=lambda x: x["line"]),
+            "entry_lines": sorted(entries), "continue_lines": sorted(conts)}
+
+
+def _frontier(code, users):
+    """The graph device's frontier, static: a container X is the walk's queue / stack / heap when the code assigns a
+    current-node variable (an index user, _index_users) from a pop of X — `node = X.popleft()` / `X.pop(0)` (queue),
+    `X.pop()` (stack), `heapq.heappop(X)` (heap); a tuple target (`node, d = X.popleft()`) or `X.popleft()[0]` counts.
+    Returns [{var, kind, pop_lines, push_lines}]; push_lines are the lines that append / appendleft / extend /
+    insert into X or heappush onto it. Names never decide: only the shape of the code."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except SyntaxError:
+        return []
+    users = set(users)
+
+    def popped(v):   # an expression → (container, kind) when it is (an index into) a pop of a named container
+        if isinstance(v, ast.Subscript):
+            v = v.value
+        if not isinstance(v, ast.Call):
+            return None
+        fn = v.func
+        if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name):
+            if fn.attr == "popleft" and not v.args:
+                return fn.value.id, "queue"
+            if fn.attr == "pop" and not v.keywords:
+                if not v.args:
+                    return fn.value.id, "stack"
+                a = v.args[0]
+                if len(v.args) == 1 and isinstance(a, ast.Constant) and a.value == 0:
+                    return fn.value.id, "queue"
+                if len(v.args) == 1 and isinstance(a, ast.UnaryOp) and isinstance(a.op, ast.USub) \
+                        and isinstance(a.operand, ast.Constant) and a.operand.value == 1:
+                    return fn.value.id, "stack"
+            if fn.attr == "heappop" and len(v.args) == 1 and isinstance(v.args[0], ast.Name):
+                return v.args[0].id, "heap"
+        if isinstance(fn, ast.Name) and fn.id == "heappop" and len(v.args) == 1 and isinstance(v.args[0], ast.Name):
+            return v.args[0].id, "heap"
+        return None
+
+    found = {}
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Assign):
+            continue
+        p = popped(node.value)
+        if not p:
+            continue
+        names = {n.id for t in node.targets for n in ast.walk(t) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store)}
+        if names & users:
+            fr = found.setdefault(p[0], {"var": p[0], "kind": p[1], "pop_lines": set(), "push_lines": set()})
+            fr["pop_lines"].add(node.lineno)
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        fn, x = node.func, None
+        if isinstance(fn, ast.Attribute) and fn.attr in ("append", "appendleft", "extend", "extendleft", "insert") \
+                and isinstance(fn.value, ast.Name):
+            x = fn.value.id
+        elif ((isinstance(fn, ast.Attribute) and fn.attr == "heappush") or (isinstance(fn, ast.Name) and fn.id == "heappush")) \
+                and node.args and isinstance(node.args[0], ast.Name):
+            x = node.args[0].id
+        if x in found:
+            found[x]["push_lines"].add(node.lineno)
+    return [dict(fr, pop_lines=sorted(fr["pop_lines"]), push_lines=sorted(fr["push_lines"]))
+            for fr in sorted(found.values(), key=lambda fr: min(fr["pop_lines"]))]
+
+
+BRANCH_TEST_CAP = 60
+
+
+def _branches(code):
+    """The code's checks, static: every `if` / `elif` / `while` as {line, kind, test, names, body, orelse, handlers}.
+    test — the condition's source text (whitespace runs collapsed, at most BRANCH_TEST_CAP characters);
+    names — the Name nodes the condition reads; body / orelse — [first line, last line] (orelse null when there is
+    none; an elif's own lines are its parent's orelse); handlers — [first, last] of each `except` block of a `try`
+    around the check (a step landing there right after the test means the test raised). An elif is an If that is the
+    sole orelse of another If and is written `elif`. The page reads which way each check went from the steps:
+    the next step of the same frame inside `body` is True, anywhere else False."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return []
+    lines = code.splitlines()
+    elifs = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If):
+            sub = node.orelse[0]
+            text = lines[sub.lineno - 1] if sub.lineno <= len(lines) else ""
+            if text[sub.col_offset:sub.col_offset + 4] == "elif":
+                elifs.add(sub)
+    handlers = {}   # check node → [[first, last], ...] of the except blocks around it
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Try, getattr(ast, "TryStar", ast.Try))) and node.handlers:
+            spans = [[h.lineno, h.end_lineno] for h in node.handlers]
+            for st in node.body:
+                for sub in ast.walk(st):
+                    if isinstance(sub, (ast.If, ast.While)):
+                        handlers.setdefault(sub, []).extend(spans)
+    def span(stmts):
+        return [stmts[0].lineno, stmts[-1].end_lineno] if stmts else None
+
+    out = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.If, ast.While)):
+            continue
+        test = " ".join((ast.get_source_segment(code, node.test) or "").split())
+        if len(test) > BRANCH_TEST_CAP:
+            test = test[:BRANCH_TEST_CAP - 1] + "…"
+        out.append({"line": node.lineno, "kind": "while" if isinstance(node, ast.While) else "elif" if node in elifs else "if",
+                    "test": test, "names": sorted({n.id for n in ast.walk(node.test) if isinstance(n, ast.Name)}),
+                    "body": span(node.body), "orelse": span(node.orelse), "handlers": handlers.get(node, [])})
+    return sorted(out, key=lambda b: b["line"])
 
 
 def _scratch_time(cap):
@@ -421,9 +541,11 @@ def _post(route, body, prog, today):
                     st["frames"][0]["line"] = step["line"]   # a resume step is recorded once its frame has moved on
             result["stacks"] = stacks
             result["returns"] = {str(k): v for k, v in returns.items()}
+        result["branches"] = _branches(body["code"])   # every check's lines, for which way it went at each step
         if body.get("structure"):   # S10: Rule 1(c)'s static index users for the page's pointer inference
             result["index_users"] = _index_users(body["code"], body["structure"])
             result.update(_walk_roles(body["code"], body["structure"]))   # S12: graph walk roles
+            result["frontier"] = _frontier(body["code"], result["index_users"])
         return 200, result, None
     if route == "/api/checks":
         p = engine.get_problem(body["problem_id"])
