@@ -17,6 +17,7 @@ This repo is edited directly. Any sync of `app/` from another repo is not part o
 | `scratch.html` | The Scratch Pad page. Loads `style.css`, Montserrat from Google Fonts, then `editor-keys.js` and `scratch.js` (both deferred, in that order); the shim is imported on first use |
 | `scratch.js` | The Scratch Pad's script. Input types: List, String, Dict, Graph, Text (a multi-line puzzle input, pasted or loaded from a file, up to 200,000 characters). After a run, "Draw as a graph" draws any dict whose values mention its own keys as a dependency graph that follows your recursion |
 | `editor-keys.js` | Python-friendly keys for the code editors (Tab, Enter, Backspace indent; undoable; Esc then Tab leaves), used by `index.html` and `scratch.html` |
+| `game.html` | Summit Goat: a standalone arcade climber (canvas, no dependencies besides Google Fonts). Hold Space to charge a leap, arrows to steer, one mid-air horn kick; outrun the avalanche. Best score is kept in localStorage |
 | `stage.html` | The stage page: a problem's kit scene (Rive), or "watch your run" replays drawn in SVG |
 | `style.css` | Styles (used by `index.html` and `scratch.html`) |
 
