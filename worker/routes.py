@@ -201,6 +201,54 @@ def _frontier(code, users):
             for fr in sorted(found.values(), key=lambda fr: min(fr["pop_lines"]))]
 
 
+BRANCH_TEST_CAP = 60
+
+
+def _branches(code):
+    """The code's checks, static: every `if` / `elif` / `while` as {line, kind, test, names, body, orelse, handlers}.
+    test — the condition's source text (whitespace runs collapsed, at most BRANCH_TEST_CAP characters);
+    names — the Name nodes the condition reads; body / orelse — [first line, last line] (orelse null when there is
+    none; an elif's own lines are its parent's orelse); handlers — [first, last] of each `except` block of a `try`
+    around the check (a step landing there right after the test means the test raised). An elif is an If that is the
+    sole orelse of another If and is written `elif`. The page reads which way each check went from the steps:
+    the next step of the same frame inside `body` is True, anywhere else False."""
+    import ast
+    try:
+        tree = ast.parse(code)
+    except (SyntaxError, ValueError):
+        return []
+    lines = code.splitlines()
+    elifs = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.If) and len(node.orelse) == 1 and isinstance(node.orelse[0], ast.If):
+            sub = node.orelse[0]
+            text = lines[sub.lineno - 1] if sub.lineno <= len(lines) else ""
+            if text[sub.col_offset:sub.col_offset + 4] == "elif":
+                elifs.add(sub)
+    handlers = {}   # check node → [[first, last], ...] of the except blocks around it
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Try, getattr(ast, "TryStar", ast.Try))) and node.handlers:
+            spans = [[h.lineno, h.end_lineno] for h in node.handlers]
+            for st in node.body:
+                for sub in ast.walk(st):
+                    if isinstance(sub, (ast.If, ast.While)):
+                        handlers.setdefault(sub, []).extend(spans)
+    def span(stmts):
+        return [stmts[0].lineno, stmts[-1].end_lineno] if stmts else None
+
+    out = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.If, ast.While)):
+            continue
+        test = " ".join((ast.get_source_segment(code, node.test) or "").split())
+        if len(test) > BRANCH_TEST_CAP:
+            test = test[:BRANCH_TEST_CAP - 1] + "…"
+        out.append({"line": node.lineno, "kind": "while" if isinstance(node, ast.While) else "elif" if node in elifs else "if",
+                    "test": test, "names": sorted({n.id for n in ast.walk(node.test) if isinstance(n, ast.Name)}),
+                    "body": span(node.body), "orelse": span(node.orelse), "handlers": handlers.get(node, [])})
+    return sorted(out, key=lambda b: b["line"])
+
+
 def _scratch_time(cap):
     """The wall-clock budget of one scratch run: SCRATCH_TIME_LIMIT per 1,000 steps asked, at most SCRATCH_TIME_LIMIT_MAX."""
     return min(SCRATCH_TIME_LIMIT_MAX, SCRATCH_TIME_LIMIT * max(1.0, cap / 1000))
@@ -493,6 +541,7 @@ def _post(route, body, prog, today):
                     st["frames"][0]["line"] = step["line"]   # a resume step is recorded once its frame has moved on
             result["stacks"] = stacks
             result["returns"] = {str(k): v for k, v in returns.items()}
+        result["branches"] = _branches(body["code"])   # every check's lines, for which way it went at each step
         if body.get("structure"):   # S10: Rule 1(c)'s static index users for the page's pointer inference
             result["index_users"] = _index_users(body["code"], body["structure"])
             result.update(_walk_roles(body["code"], body["structure"]))   # S12: graph walk roles

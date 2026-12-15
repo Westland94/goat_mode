@@ -346,10 +346,11 @@
       // line is painted there (cur / stop). The gutter's numbers take each line's wrapped height from the backdrop.
       // Editing after a run keeps the run (stage, variables, stepping) but marks it stale until the next Run.
       const ta = $('scratch-code'), backdrop = $('scratch-backdrop'), gutter = $('scratch-gutter');
-      let mark = null;   // {line, kind: 'cur' | 'stop'} — the highlighted line of the loaded run
+      let mark = null;   // {line, kind: 'cur' | 'stop', verdict: true | false | null} — the highlighted line of the loaded run
       function syncCode() {
         const lines = ta.value.split('\n');
         backdrop.style.width = ta.clientWidth + 'px'; backdrop.style.height = ta.clientHeight + 'px';
+        for (const t of backdrop.querySelectorAll('.sp-verdict')) t.remove();
         if (backdrop.children.length !== lines.length || [...backdrop.children].some((d, k) => d.textContent !== (lines[k] || ' '))) {
           backdrop.replaceChildren(...lines.map((t, k) => { const d = el('div', 'sp-bline', t || ' '); d.dataset.line = k + 1; return d; }));
         }
@@ -359,10 +360,14 @@
           [...box.children].forEach((d, k) => { d.className = mark && mark.line === k + 1 ? `${cls} ${mark.kind}` : cls; });
         }
         backdrop.dataset.current = mark ? mark.line : '';
+        // which way the check on this line went: a tag after the line's text, out of the text's flow (absolute at its
+        // static position), so the backdrop's lines keep the textarea's wrapping and heights
+        const row = mark && mark.verdict != null && rows[mark.line - 1];
+        if (row) { const t = el('span', `sp-verdict ${mark.verdict ? 'yes' : 'no'}`, mark.verdict ? '→ True' : '→ False'); t.dataset.verdict = String(mark.verdict); row.append(t); }
         backdrop.scrollTop = ta.scrollTop; gutter.scrollTop = ta.scrollTop;
       }
-      function markLine(line, kind) {   // highlight a run's line, scrolling only the code box (never the page)
-        mark = line ? { line, kind } : null; syncCode();
+      function markLine(line, kind, verdict = null) {   // highlight a run's line, scrolling only the code box (never the page)
+        mark = line ? { line, kind, verdict } : null; syncCode();
         const d = line && backdrop.querySelector(`[data-line="${line}"]`); if (!d) return;
         const top = d.offsetTop, h = ta.clientHeight;
         if (top < ta.scrollTop || top + d.offsetHeight > ta.scrollTop + h) { ta.scrollTop = Math.max(0, top - h / 3); syncCode(); }
@@ -1036,7 +1041,7 @@
         const isNode = (r) => typeof r === 'string' && known.has(r);
         const curVars = (roles.index_users || []).filter((n) => n !== G), candVars = roles.loop_users || [], entry = new Set(roles.entry_lines || []);
         const loops = new Map((roles.loop_lines || []).map((l) => [l.line, l])), conts = new Set(roles.continue_lines || []);
-        const fronts = roles.frontier || [], steps = run.steps;
+        const fronts = roles.frontier || [], steps = run.steps, branchAt = new Map((run.branches || []).map((b) => [b.line, b]));
         // a frontier item (a node, or a tuple / list holding one) → the node it carries, or null
         const itemNode = (r) => { if (isNode(r)) return r; const p = seqParse(r); return p && p.kind !== 'str' ? p.items.find(isNode) || null : null; };
         const changed = (st) => { const b = st.before || {}, a = st.after || {}; for (const v of new Set([...Object.keys(b), ...Object.keys(a)])) if (b[v] !== a[v]) return true; return false; };
@@ -1067,6 +1072,14 @@
           if (!(curVar && isNode(after[curVar]))) curVar = curVars.find((v) => isNode(after[v])) || null;
           const cur = curVar ? after[curVar] : null;
           f.cur = cur;
+          // the check made at this step: when its test reads a neighbour loop's variable, it decides the edge
+          // current > that neighbour — True (the body runs) accepts it, False rejects it
+          const dec = run.decisions ? run.decisions[k] : null, br = dec && branchAt.get(dec.line);
+          f.check = null;
+          if (br && cur && m) {
+            const lp = (roles.loop_lines || []).find((l) => (br.names || []).includes(l.var) && isNode(after[l.var]));
+            if (lp && (m.get(cur) || []).includes(after[lp.var])) f.check = { edge: `${cur}>${after[lp.var]}`, value: dec.value };
+          }
           // the frontier at this step: align the container's items with the copies last seen to tell pops from pushes
           f.waiting = []; f.frontier = null;
           const fr = fronts.find((x) => typeof after[x.var] === 'string' && seqParse(after[x.var]));
@@ -1157,12 +1170,13 @@
         const gE = mk('g', { class: 'sp-edges' }), gN = mk('g', { class: 'sp-nodes' });
         for (const [a, b] of Gr.edgeOrder) {
           if (!(a in pos) || !(b in pos)) continue;   // S14: an edge to a node outside the drawn slots
-          const e = `${a}>${b}`, cls = ['sp-edge', live.has(e) ? '' : 'pending', skipped.has(e) ? 'skipped' : '', tree.has(e) ? 'tree' : '', an && f.walked === e ? 'walked' : '', an && f.newEdges.includes(e) ? 'added' : ''].filter(Boolean).join(' ');
+          const e = `${a}>${b}`, chk = f.check && f.check.edge === e ? (f.check.value ? ' check-yes' : ' check-no') : '';
+          const cls = ['sp-edge', live.has(e) ? '' : 'pending', skipped.has(e) ? 'skipped' : '', tree.has(e) ? 'tree' : '', an && f.walked === e ? 'walked' : '', an && f.newEdges.includes(e) ? 'added' : ''].filter(Boolean).join(' ') + chk;
           const [x1, y1] = pos[a], [x2, y2] = pos[b];
           if (a === b) { mk('circle', { cx: x1, cy: y1 - R - 8, r: 9, class: cls + ' sp-loop', 'data-edge': e }, gE); continue; }
           const d = Math.hypot(x2 - x1, y2 - y1) || 1, ux = (x2 - x1) / d, uy = (y2 - y1) / d;
           mk('line', { x1: x1 + ux * (R + 3), y1: y1 + uy * (R + 3), x2: x2 - ux * (R + 3), y2: y2 - uy * (R + 3), class: cls, 'data-edge': e }, gE);
-          mk('circle', { cx: x2 - ux * (R + 7), cy: y2 - uy * (R + 7), r: 4, class: 'sp-head' + (live.has(e) ? '' : ' pending') + (skipped.has(e) ? ' skipped' : '') + (tree.has(e) ? ' tree' : '') }, gE);
+          mk('circle', { cx: x2 - ux * (R + 7), cy: y2 - uy * (R + 7), r: 4, class: 'sp-head' + (live.has(e) ? '' : ' pending') + (skipped.has(e) ? ' skipped' : '') + (tree.has(e) ? ' tree' : '') + chk }, gE);
         }
         for (const n of Gr.order) {
           const c = f.counts[n] || 0, isCur = f.cur === n;
@@ -1682,14 +1696,39 @@
         sec.hidden = false; $('scratch-stdout').textContent = text.replace(/\n$/, '');
         $('scratch-stdout').hidden = !text; $('scratch-stdout-empty').hidden = !!text;
       }
+      // ---- Which way each check went, from the code's checks (routes.py _branches: if / elif / while lines with their
+      // body / else lines) and the steps only. A step on a check's line is followed, in the same frame (stacks[k].depth;
+      // deeper steps are calls the test made), by a step inside the check's body → True; by any other step of that frame,
+      // or by the frame returning to its caller → False. No decision for: a step that calls (its resume step decides),
+      // a test that raised (the step's error, a jump into an `except` around the check, or the frame left without a
+      // resume) and a one-line check (its body shares the test's line, so the steps can't tell). The run's last step
+      // with no error is False: the program ended there, so the body never ran (a step-limit stop carries an error).
+      // → [{line, test, value} | null] per step.
+      function decisionsFor(steps, branches, stacks) {
+        const at = new Map((branches || []).map((b) => [b.line, b]));
+        const inSpan = (s, line) => !!s && line >= s[0] && line <= s[1];
+        const depth = stacks && stacks.length === (steps || []).length ? (i) => stacks[i].depth : null;
+        return (steps || []).map((st, k) => {
+          const b = at.get(st.line);
+          if (!b || !b.body || st.calls || st.error || b.body[0] === b.line) return null;
+          let j = k + 1;
+          if (depth) while (j < steps.length && depth(j) > depth(k)) j++;
+          const nx = steps[j]; if (!nx) return j === k + 1 ? { line: b.line, test: b.test, value: false } : null;
+          const left = depth ? depth(j) < depth(k) : !!nx.resume;   // the frame returned (or raised) to its caller
+          if (left && !nx.resume) return null;
+          if (!left && (b.handlers || []).some((h) => inSpan(h, nx.line))) return null;
+          return { line: b.line, test: b.test, value: !left && inSpan(b.body, nx.line) };
+        });
+      }
+      window.scratchDecisions = decisionsFor;
       const VAL_CLIP = 300, openVals = new Set();   // variables the user expanded ("show all"), kept across steps
       function showStep(k) {
         const run = window.scratchRun, body = $('scratch-vars-body');
         if (!run || !run.steps.length) { body.replaceChildren(el('p', 'muted', run && run.error ? 'No step ran.' : 'Nothing ran.')); return; }
         k = Math.max(0, Math.min(run.steps.length - 1, k));
         const st = run.steps[k]; run.current = k;
-        const isErr = run.errorStep && run.errorStep.index === k;
-        markLine(st.line, isErr ? 'stop' : 'cur');
+        const isErr = run.errorStep && run.errorStep.index === k, dec = run.decisions ? run.decisions[k] : null;
+        markLine(st.line, isErr ? 'stop' : 'cur', dec ? dec.value : null);
         // Scratch S8: the variables panel — the lesson execute panel's markup and rule (app.js watchValue/codePanel):
         // a .vars table, one row per variable in scope after this step, and "changed" = before !== after for this
         // step (a variable new at this step counts as changed). The C2 var-flash (style.css MOTION block,
@@ -1732,7 +1771,15 @@
         const callee = st.calls && run.steps[k + 1] && run.steps[k + 1].scope ? run.steps[k + 1].scope.fn : null;
         const what = st.resume ? `line ${st.line} finishes` : st.calls ? `line ${st.line} calls ${callee && !callee.startsWith('<') ? callee : 'a function'}` : `line ${st.line}`;
         const head = `Step ${k + 1} of ${run.steps.length} · ${what}` + (isErr ? (run.recursion ? ' · the calls piled up too deep here' : ` · ${run.errorStep.kind} here`) : '') + (k === run.steps.length - 1 && run.stopped === 'step_limit' ? ' · stopped at the step limit' : '') + (k === run.steps.length - 1 && run.stopped === 'time_limit' ? ' · stopped at the time limit' : '');
-        body.replaceChildren(el('p', 'muted', head), names.length ? list : el('p', 'muted', 'No variables yet.'));
+        // a check: the line's part of the header is the Decision note, "line 10: nxt not in seen → False" — on the
+        // header's own line, so stepping on and off a check never moves the table below
+        const headP = el('p', 'muted', dec ? `Step ${k + 1} of ${run.steps.length} · ` : head);
+        if (dec) {
+          const d = el('span', 'sp-decision', `line ${dec.line}: ${dec.test} `); d.id = 'scratch-decision'; d.title = 'Decision'; d.dataset.value = String(dec.value);
+          d.append(el('span', dec.value ? 'sp-dec-yes' : 'sp-dec-no', dec.value ? '→ True' : '→ False'));
+          headP.append(d);
+        }
+        body.replaceChildren(headP, names.length ? list : el('p', 'muted', 'No variables yet.'));
         const motionFirst = motionSnapshot();   // anim-1: measure before the new frame
         if (run.dep) drawDepGraph(k);   // a picked dependency graph takes the stage
         else { drawList(k); drawGraph(k); }  // S12
@@ -1864,6 +1911,8 @@
           window.scratchRun.timeLimit = res.time_limit_s || null; openVals.clear();
           window.scratchRun.stacks = res.stacks || null; window.scratchRun.returns = res.returns || {};   // S13
           window.scratchRun.stackUsed = !!(res.stacks && res.stacks.some((x) => x.depth > 1));
+          window.scratchRun.branches = res.branches || [];
+          window.scratchRun.decisions = decisionsFor(res.steps, window.scratchRun.branches, res.stacks);
           if (err && err.type === 'RecursionError' && res.stacks && n) {
             const deepest = res.stacks.reduce((m, x, i) => (x.depth > res.stacks[m].depth ? i : m), 0);
             window.scratchRun.recursion = { depth: res.stacks[deepest].depth, step: deepest };

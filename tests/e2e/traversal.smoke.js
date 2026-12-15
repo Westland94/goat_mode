@@ -2,9 +2,12 @@
 // `continue`) and BFS over (node, dist) tuples, on one small graph. Checks the graph frames built from the trace + the
 // worker's static walk roles: walked edges only on calls, skipped (rejected) edges, visit counts, rejected pops, and
 // the stage events (node_visit / edge_skip) agreeing with the frames; the frontier (waiting nodes, node states), the
-// discovery (tree) edges and the frontier strip under the map.
+// discovery (tree) edges and the frontier strip under the map; which way each check (if / elif / while) went — the
+// decisions read from the steps and the worker's static branches, the editor's verdict tag, the Decision note and the
+// check-yes / check-no edge of a neighbour check — in Graph mode and, for the editor, in List mode.
 // node tests/e2e/traversal.smoke.js   (exit code 1 on failure)
 const { openPage } = require('./harness');
+const SHOTS = process.env.SHOTS;   // a folder: saves the BFS D-False check as bfs-d-false.png
 
 const failures = [];
 function check(ok, what, got) {
@@ -254,6 +257,112 @@ const sameCounts = (c) => same(Object.keys(c), Object.keys(ALL1)) && Object.valu
     await goto(page, DFS_REC.per.length - 1);
     d = await dom(page);
     check(same(d.tree, TREES.DFS_REC.split(' ')) && Object.values(d.nodes).every((x) => x.filled), 'DFS_REC drawn: tree = its call edges, every node filled at the end', d);
+
+    // ---- G3: the checks and which way each went (steps + the worker's branches; never variable names)
+    const decs = (page) => page.evaluate(() => {
+      const R = window.scratchRun, u = (r) => (r == null ? '' : String(r).replace(/'/g, ''));
+      return R.decisions.map((d, k) => d && { k, line: d.line, test: d.test, value: d.value, nxt: u((R.steps[k].after || {}).nxt), node: u((R.steps[k].after || {}).node),
+        check: R.graph && R.graph.frames[k].check ? `${u(R.graph.frames[k].check.edge.split('>')[0])}>${u(R.graph.frames[k].check.edge.split('>')[1])}:${R.graph.frames[k].check.value ? 'yes' : 'no'}` : null }).filter(Boolean);
+    });
+    const seq = (ds, test, key) => ds.filter((d) => d.test === test).map((d) => (key ? `${d[key]} ` : '') + (d.value ? 'T' : 'F')).join(', ');
+    const editor = (page) => page.evaluate(() => {
+      const tag = document.querySelector('#scratch-backdrop .sp-verdict'), note = document.getElementById('scratch-decision');
+      const row = tag && tag.parentElement, rows = [...document.querySelectorAll('#scratch-backdrop .sp-bline')], gl = [...document.querySelectorAll('#scratch-gutter .sp-gl')];
+      return { tag: tag && { text: tag.textContent, cls: tag.className, line: Number(row.dataset.line), cur: row.classList.contains('cur'), lineText: row.firstChild.textContent },
+        note: note && note.textContent, head: document.querySelector('#scratch-vars-body > p').textContent, tags: document.querySelectorAll('#scratch-backdrop .sp-verdict').length,
+        // the tag is out of the text's flow: every backdrop line still sits level with its gutter number, and the
+        // lines' heights are those of a step with no tag (compared by the caller)
+        aligned: rows.every((d, k) => Math.abs(d.getBoundingClientRect().top - gl[k].getBoundingClientRect().top) < 1.5),
+        heights: rows.map((d) => Math.round(d.getBoundingClientRect().height * 10) / 10).join(),
+        taH: document.getElementById('scratch-code').scrollHeight, bdH: document.getElementById('scratch-backdrop').scrollHeight,
+        edges: Object.fromEntries([...document.querySelectorAll('#scratch-graph .sp-edge.check-yes, #scratch-graph .sp-edge.check-no')].map((x) => [x.dataset.edge.replace(/'/g, ''), x.classList.contains('check-yes') ? 'yes' : 'no'])),
+        heads: document.querySelectorAll('#scratch-graph .sp-head.check-yes, #scratch-graph .sp-head.check-no').length };
+    });
+    const G3 = {};
+    for (const name of Object.keys(PROGS)) { await page.fill('#scratch-code', PROGS[name]); await runCode(page); G3[name] = await decs(page); }
+    check(seq(G3.BFS, 'nxt not in seen', 'nxt') === 'B T, C T, D T, D F, E T, F T, F F', 'BFS: `if nxt not in seen` went B T, C T, D T, D F, E T, F T, F F', seq(G3.BFS, 'nxt not in seen', 'nxt'));
+    check(seq(G3.BFS, 'q') === 'T, T, T, T, T, T, F', 'BFS: `while q` True ×6 then False once', seq(G3.BFS, 'q'));
+    check(G3.BFS.every((d) => d.line === (d.test === 'q' ? 6 : 10)), 'BFS: the checks are on lines 6 (while) and 10 (if)', G3.BFS.map((d) => d.line));
+    check(seq(G3.BFS_TUPLE, 'nxt not in seen', 'nxt') === 'B T, C T, D T, D F, E T, F T, F F', 'BFS_TUPLE: the same neighbour checks', seq(G3.BFS_TUPLE, 'nxt not in seen', 'nxt'));
+    check(seq(G3.DFS_STACK, 'node in seen', 'node') === 'A F, C F, E F, F F, D F, F T, B F, D T', 'DFS_STACK: `if node in seen` True exactly twice (F, D), over pops A C E F D F B D', seq(G3.DFS_STACK, 'node in seen', 'node'));
+    check(seq(G3.DFS_STACK, 'stack') === 'T, T, T, T, T, T, T, T, F', 'DFS_STACK: `while stack` True for each of the 8 pops, then False (the run\'s last step)', seq(G3.DFS_STACK, 'stack'));
+    check(seq(G3.DFS_REC, 'nxt not in seen', 'nxt') === 'B T, D T, F T, C T, D F, E T, F F', 'DFS_REC: `if nxt not in seen` False for the C>D and E>F checks only', seq(G3.DFS_REC, 'nxt not in seen', 'nxt'));
+    const CHECKS = 'A>B:yes A>C:yes B>D:yes C>D:no C>E:yes D>F:yes E>F:no';
+    for (const name of ['BFS', 'BFS_TUPLE']) check(G3[name].map((d) => d.check).filter(Boolean).join(' ') === CHECKS, `${name}: neighbour checks ${CHECKS}`, G3[name].map((d) => d.check));
+    check(G3.DFS_REC.map((d) => d.check).filter(Boolean).join(' ') === 'A>B:yes B>D:yes D>F:yes A>C:yes C>D:no C>E:yes E>F:no', 'DFS_REC: neighbour checks in call order, C>D and E>F rejected', G3.DFS_REC.map((d) => d.check));
+    check(G3.DFS_STACK.every((d) => !d.check), 'DFS_STACK: the pop guard decides no edge (its test reads the popped node, not a neighbour)', G3.DFS_STACK.map((d) => d.check));
+    check(G3.BFS.filter((d) => d.test === 'q').every((d) => !d.check), 'BFS: `while q` decides no edge', null);
+
+    // drawn: BFS at the D-False check (C>D), the D-True check before it (B>D) and the while's exit
+    await page.fill('#scratch-code', PROGS.BFS);
+    await runCode(page);
+    const dF = G3.BFS.find((d) => d.test === 'nxt not in seen' && d.nxt === 'D' && !d.value), dT = G3.BFS.find((d) => d.test === 'nxt not in seen' && d.nxt === 'D' && d.value);
+    await goto(page, dF.k);
+    let ed = await editor(page);
+    check(ed.tag && ed.tag.text === '→ False' && /\bno\b/.test(ed.tag.cls) && ed.tag.line === 10 && ed.tag.cur && ed.tags === 1, 'BFS editor: at the D-False check, line 10 carries "→ False" (class no)', ed.tag);
+    check(ed.tag && ed.tag.lineText === '        if nxt not in seen:', 'BFS editor: the tag follows the line\'s own text, which is unchanged', ed.tag);
+    check(ed.note === 'line 10: nxt not in seen → False' && ed.head === 'Step 30 of 55 · line 10: nxt not in seen → False', 'BFS: the Decision note "line 10: nxt not in seen → False", on the step header\'s line', ed);
+    check(JSON.stringify(ed.edges) === '{"C>D":"no"}' && ed.heads === 1, 'BFS drawn: the C>D edge is check-no at that step, no other edge is checked', ed.edges);
+    const tagged = ed;
+    if (SHOTS) await page.screenshot({ path: require('path').join(SHOTS, 'bfs-d-false.png') });
+    await goto(page, dT.k);
+    ed = await editor(page);
+    check(ed.tag && ed.tag.text === '→ True' && /\byes\b/.test(ed.tag.cls) && ed.note === 'line 10: nxt not in seen → True', 'BFS editor: at the D-True check, "→ True" (class yes) and its note', ed);
+    check(JSON.stringify(ed.edges) === '{"B>D":"yes"}', 'BFS drawn: the B>D edge is check-yes at that step', ed.edges);
+    await goto(page, dT.k + 1);   // the body line: no check on this step
+    ed = await editor(page);
+    check(!ed.tag && !ed.note && Object.keys(ed.edges).length === 0, 'BFS: a step that is not a check shows no tag, note or checked edge', ed);
+    check(tagged.aligned && tagged.heights === ed.heights && tagged.bdH === ed.bdH, 'BFS editor: the tag shifts no line (lines level with the gutter, heights as with no tag)', [tagged, ed]);
+    await goto(page, G3.BFS.filter((d) => d.test === 'q').pop().k);
+    ed = await editor(page);
+    check(ed.tag && ed.tag.text === '→ False' && ed.tag.line === 6 && ed.note === 'line 6: q → False', 'BFS editor: the while\'s exit shows "→ False" on line 6', ed);
+    // the pop guard: the note says the guard's body ran (the node was rejected), the node keeps G1's rejected mark
+    await page.fill('#scratch-code', PROGS.DFS_STACK);
+    await runCode(page);
+    await goto(page, G3.DFS_STACK.find((d) => d.test === 'node in seen' && d.value).k);
+    ed = await editor(page);
+    const guard = await page.evaluate(() => ({ head: document.getElementById('scratch-graph-head').textContent, rejected: window.scratchRun.graph.frames[window.scratchRun.current].rejected }));
+    check(ed.note === 'line 6: node in seen → True' && ed.tag && ed.tag.text === '→ True', 'DFS_STACK: the rejected pop\'s guard shows "node in seen → True"', ed);
+    check(guard.rejected && /at F \(already seen — skipped\)/.test(guard.head) && Object.keys(ed.edges).length === 0, 'DFS_STACK: the node is the rejected one (G1\'s mark), no edge is checked', [guard, ed.edges]);
+
+    // the decision function itself, on made-up steps: a test that calls (its resume decides), a test that raised into
+    // an except around it, a frame that returned from a False check, an uncaught error, a one-line check
+    const unit = await page.evaluate(() => {
+      const B = (line, body, extra) => Object.assign({ line, kind: 'if', test: 't', names: [], body, orelse: null, handlers: [] }, extra);
+      const v = (ds) => ds.map((d) => (d ? (d.value ? 'T' : 'F') : '-')).join('');
+      return {
+        call: v(window.scratchDecisions([{ line: 2, calls: true }, { line: 9 }, { line: 2, resume: true }, { line: 3 }], [B(2, [3, 3])], [{ depth: 1 }, { depth: 2 }, { depth: 1 }, { depth: 1 }])),
+        raised: v(window.scratchDecisions([{ line: 2 }, { line: 6 }], [B(2, [3, 3], { handlers: [[5, 6]] })], [{ depth: 1 }, { depth: 1 }])),
+        returned: v(window.scratchDecisions([{ line: 2 }, { line: 3, resume: true }], [B(2, [3, 3])], [{ depth: 2 }, { depth: 1 }])),
+        unwound: v(window.scratchDecisions([{ line: 2 }, { line: 7 }], [B(2, [3, 3])], [{ depth: 2 }, { depth: 1 }])),
+        error: v(window.scratchDecisions([{ line: 2, error: { type: 'KeyError' } }], [B(2, [3, 3])], [{ depth: 1 }])),
+        ended: v(window.scratchDecisions([{ line: 1 }, { line: 2 }], [B(2, [3, 3])], [{ depth: 1 }, { depth: 1 }])),
+        oneLine: v(window.scratchDecisions([{ line: 2 }, { line: 3 }], [B(2, [2, 2])], [{ depth: 1 }, { depth: 1 }])),
+        noStacks: v(window.scratchDecisions([{ line: 2 }, { line: 3 }, { line: 2 }, { line: 4 }], [B(2, [3, 3])], null)),
+      };
+    });
+    check(JSON.stringify(unit) === JSON.stringify({ call: '--T-', raised: '--', returned: 'F-', unwound: '--', error: '-', ended: '-F', oneLine: '--', noStacks: 'T-F-' }),
+      'decisions: a calling test decides on its resume; raised / unwound / errored / one-line tests decide nothing; a return or the run ending is False', unit);
+
+    // List mode: the editor's tag and note for an if / else inside a for loop
+    await page.click('#type-list');
+    await page.fill('#scratch-code', 'nums = [3, -1, 4]\npos = []\nfor v in nums:\n    if v > 0:\n        pos.append(v)\n    else:\n        pos.append(0)\nprint(pos)');
+    check(/^Ran/.test(await runCode(page)), 'List: the if / else program runs');
+    const L = await page.evaluate(() => window.scratchRun.decisions.map((d, k) => d && { k, line: d.line, test: d.test, value: d.value }).filter(Boolean));
+    check(L.map((d) => `${d.line}:${d.test}:${d.value ? 'T' : 'F'}`).join(' ') === '4:v > 0:T 4:v > 0:F 4:v > 0:T', 'List: `if v > 0` went True, False, True', L);
+    check(await page.evaluate(() => !window.scratchRun.graph && document.body.dataset.scratchType === 'list'), 'List: no graph device in List mode');
+    await goto(page, L[1].k);
+    ed = await editor(page);
+    check(ed.tag && ed.tag.text === '→ False' && /\bno\b/.test(ed.tag.cls) && ed.tag.line === 4 && ed.note === 'line 4: v > 0 → False', 'List editor: -1 → line 4 "→ False" and its note', ed);
+    const listTagged = ed;
+    await goto(page, L[2].k);
+    ed = await editor(page);
+    check(ed.tag && ed.tag.text === '→ True' && /\byes\b/.test(ed.tag.cls) && ed.note === 'line 4: v > 0 → True', 'List editor: 4 → line 4 "→ True"', ed);
+    await goto(page, L[2].k + 1);
+    ed = await editor(page);
+    check(!ed.tag, 'List editor: the body step has no tag');
+    check(listTagged.aligned && listTagged.heights === ed.heights, 'List editor: the tag shifts no line', [listTagged, ed]);
+    await page.click('#type-graph');
 
     // ---- D: recursive DFS otherwise as before
     check(DFS_REC.returns === 5, 'DFS_REC: five returns shown as back', DFS_REC.returns);

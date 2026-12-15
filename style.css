@@ -293,6 +293,15 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-code .gutter .sp-gl.stop { color: var(--split); font-weight: 700; }
 .sp-code.stale .sp-bline.cur, .sp-code.stale .sp-bline.stop { opacity: .4; }
 .sp-code.stale .gutter .sp-gl { font-weight: 400; }
+/* which way the current line's check went: after the line's text, out of its flow (absolute at its static position),
+   so it never changes the backdrop's wrapping or line heights */
+.sp-backdrop .sp-verdict { position: absolute; margin-left: 2ch; padding: 0 6px; border-radius: var(--r-sm); font-size: var(--fs-xs); line-height: calc(var(--fs-base) * 1.5); font-weight: 700; white-space: nowrap; }
+.sp-backdrop .sp-verdict.yes { color: var(--match); background: var(--match-bg); }
+.sp-backdrop .sp-verdict.no { color: var(--soft); background: var(--claude-bg); }
+.sp-code.stale .sp-verdict { opacity: .4; }
+.sp-decision { color: var(--ink); }
+.sp-dec-yes { color: var(--match); font-weight: 700; }
+.sp-dec-no { color: var(--soft); font-weight: 700; }
 .sp-scrub { display: flex; gap: 12px; align-items: center; }
 .sp-speed { font: inherit; font-weight: 700; color: var(--vesper); background: transparent; border: 2px solid var(--vesper); border-radius: var(--r-lg); padding: 8px 10px; cursor: pointer; }
 .sp-speed option { background: var(--bg); color: var(--ink); }
@@ -373,6 +382,11 @@ button.btn.opt[aria-pressed="true"] { animation: pick 160ms ease-out; }
 .sp-graph-live .sp-edge.tree { stroke: var(--match); stroke-width: 3.5; stroke-dasharray: none; opacity: 1; }
 .sp-graph-live .sp-head.tree { fill: var(--match); stroke: var(--match); }
 .sp-graph-live .sp-edge.tree.walked { stroke: var(--vesper); }
+/* the check made on this step decides the edge current > neighbour: accepted (the body runs) or rejected */
+.sp-graph-live .sp-edge.check-yes { stroke: var(--match); stroke-width: 5; stroke-dasharray: none; opacity: 1; }
+.sp-graph-live .sp-head.check-yes { fill: var(--match); stroke: var(--match); opacity: 1; }
+.sp-graph-live .sp-edge.check-no { stroke: var(--soft); stroke-width: 3; stroke-dasharray: 6 4; opacity: 1; }
+.sp-graph-live .sp-head.check-no { fill: var(--soft); opacity: 1; }
 .sp-frontier { margin-top: 10px; }
 .sp-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; align-items: center; }
 .sp-chip { font-family: var(--mono); font-size: var(--fs-sm); padding: 3px 10px; border: 2px dashed var(--vesper); border-radius: 999px; color: var(--code-ink); background: var(--code-bg); white-space: pre; }
