@@ -71,7 +71,8 @@ async function desktopCase(vp, c) {
     await page.waitForTimeout(500);   // the step's motion settles
     const m = await measure(page, c.stage);
     console.log(`     ${tag} step ${m.stepno}: scrollY ${JSON.stringify(scrolls)} line ${JSON.stringify(m.line)} stage ${JSON.stringify(m.stage)} fwd ${JSON.stringify(m.fwd)} vars ${JSON.stringify(m.vars)}`);
-    check(m.stepno.startsWith(`${c.step} /`), `${tag}: at step ${c.step}`, m.stepno);
+    // a graph traversal steps by events (with its caption above the map); anything else by lines
+    check(m.stepno.startsWith(`${c.step} /`) || m.stepno.startsWith(`Event ${c.step} of`), `${tag}: at step ${c.step}`, m.stepno);
     check(scrolls.every(([a, b]) => a === b), `${tag}: Step forward never scrolled the page`, scrolls);
     const view = { top: 0, left: 0, bottom: m.vh, right: m.vw };
     check(inside(m.line, view) && inside(m.line, m.codeBox), `${tag}: the current code line is in view`, [m.line, m.codeBox]);

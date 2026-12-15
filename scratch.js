@@ -1393,9 +1393,11 @@
         if (p && p.kind === 'list') return `[${p.items.map(nodeLabel).join(', ')}]`;
         return nodeLabel(key);
       }
-      function tokenRoute(Gr, f, last, k) {
+      // stepping by events (ev: the event shown now, null when stepping by lines): consecutive events count as adjacent
+      function tokenRoute(Gr, f, last, k, ev = null) {
         const a = last.tok, b = f.cur, has = (x, y) => Gr.edgeOrder.some(([p, q]) => p === x && q === y);
-        if (last.k !== k - 1 || f.rejectedNow) return null;
+        const next = ev != null && last.ev != null ? last.ev === ev - 1 : last.k === k - 1;
+        if (!next || f.rejectedNow) return null;
         if (f.walked === `${a}>${b}` && has(a, b)) return `edge:${nodeLabel(a)}>${nodeLabel(b)}`;
         if (f.returned && (f.tree || []).includes(`${b}>${a}`) && has(b, a)) return `back:${nodeLabel(a)}>${nodeLabel(b)}`;
         return null;
@@ -1403,11 +1405,12 @@
       function graphMotion(Gr, f, pos, svg, k) {
         const last = Gr.lastDrawn, dur = motionMs(), easing = motionToken('--motion-ease') || 'ease';
         const levels = {}; for (const n of graphFilled(f)) levels[n] = fillLevel(f.counts[n] || 0);
-        Gr.lastDrawn = { tok: f.cur, levels, k };
+        const run = window.scratchRun, ev = run && byEvents(run) ? run.evIndex : null;
+        Gr.lastDrawn = { tok: f.cur, levels, k, ev };
         if (!last) return;
         const tok = svg.querySelector('.sp-token');
         if (tok && last.tok && last.tok !== f.cur && pos[last.tok]) {
-          const route = tokenRoute(Gr, f, last, k), [fx, fy] = pos[f.cur], [ox, oy] = pos[last.tok], away = `translate(${ox - fx}px, ${oy - fy}px)`;
+          const route = tokenRoute(Gr, f, last, k, ev), [fx, fy] = pos[f.cur], [ox, oy] = pos[last.tok], away = `translate(${ox - fx}px, ${oy - fy}px)`;
           tok.dataset.path = route || 'fade';
           tok.dataset.points = route ? 2 : 0;
           // the single edge, straight from the old node to this one
@@ -1422,6 +1425,85 @@
           if (Math.abs(from - to) > 0.001) c.animate([{ fillOpacity: from }, { fillOpacity: to }], { duration: dur, easing, id: 'sp-motion' });
         }
       }
+      // ---- Events: a traversal told as its meaningful moments instead of line by line, read only from the graph
+      // frames (arrival, walked, returned, rejectedNow, the frontier's pushes and pops, check) and the decisions —
+      // never from variable names; the code's own names and check text appear in the captions. Each event is
+      // {k, kind, caption}, k = the step where its picture is complete:
+      //   take      — an accepted pop, or a call arriving at a node (a check that led to that call is folded in)
+      //   reject    — a pop the code skips (a `continue`)
+      //   check-no  — a neighbour check → False, with no push / call of that neighbour after it (check-yes: → True)
+      //   add       — a push; consecutive pushes from one node with no check between are one event, and a check
+      //               followed by the push of that neighbour is one event at the push
+      //   back      — a recursive call returned to its caller
+      //   end       — the run's last step
+      // Each also lists the node(s) it is about, as labels (nodes). Fewer than two events (only the end): [] — the run
+      // steps by lines.
+      function buildEvents(run) {
+        const G = run.graph; if (!G || !run.steps.length) return [];
+        const fr = G.frames, steps = run.steps, decs = run.decisions || [], L = nodeLabel, out = [];
+        const fnAt = (k) => { const s = steps[k] && steps[k].scope; return s && s.fn && s.fn !== '<module>' && !s.fn.startsWith('<') ? s.fn : null; };
+        const off = (F) => (F.var === F.kind ? `the ${F.kind}` : `the ${F.kind} ${F.var}`), into = (F) => (F.var === F.kind ? `the ${F.kind}` : F.var);
+        const list = (xs) => xs.map(L).join(', ');
+        const checkText = (c) => `${L(c.src)} checks ${L(c.dst)}: ${c.test} → ${c.value ? 'True' : 'False'}`;
+        let check = null, lastAdd = null;   // a check waiting for its consequence; the add event pushes may join
+        const flush = () => {
+          if (!check) return;
+          out.push({ k: check.k, kind: check.value ? 'check-yes' : 'check-no', nodes: [check.dst], caption: `${checkText(check)}${check.value ? '.' : `, so ${L(check.dst)} is skipped.`}` });
+          check = null;
+        };
+        fr.forEach((f, k) => {
+          const F = f.frontier, again = f.cur && (f.counts[f.cur] || 0) >= 2 ? ` (visit ${f.counts[f.cur]} — again)` : '';
+          if (f.rejectedNow) {
+            flush();
+            const seen = (f.visited || []).includes(f.cur) ? 'already seen, so it’s skipped' : 'so it’s skipped';
+            out.push({ k, kind: 'reject', nodes: [f.cur], caption: F ? `${F.kind === 'stack' ? 'Popped' : 'Took'} ${L(f.cur)} off ${off(F)} — ${seen}.` : `Skipped ${L(f.cur)} — ${seen}.` });
+          } else if (f.arrival) {
+            const [a, b] = f.walked ? f.walked.split('>') : [null, f.cur], fn = fnAt(k);
+            let caption;
+            if (F && F.popped.length) caption = `${F.kind === 'stack' ? 'Popped' : 'Took'} ${L(b)} off ${off(F)}${a ? ` (found from ${L(a)})` : ''}${again}.`;
+            else if (a) caption = `${fn || 'The code'} moves to ${L(b)} (${L(a)} → ${L(b)})${again}.`;
+            else caption = fn ? `${fn} starts at ${L(b)}${again}.` : `Now at ${L(b)}${again}.`;
+            if (check && a === check.src && b === check.dst) { caption = `${checkText(check)}, so ${caption[0].toLowerCase()}${caption.slice(1)}`; check = null; }
+            flush();
+            out.push({ k, kind: 'take', nodes: [f.cur], caption });
+          } else if (f.returned) {
+            flush();
+            const from = k > 0 ? fr[k - 1].cur : null, fn = fnAt(k);
+            out.push({ k, kind: 'back', nodes: [f.cur], caption: fn ? `Back in ${fn}(${L(f.cur)})${from ? ` — ${fn}(${L(from)}) finished` : ''}.` : `Back at ${L(f.cur)}.` });
+          } else if (F && f.cur) {
+            const pushed = F.items.filter((x) => x.pushed && x.node).map((x) => x.node);
+            if (pushed.length) {
+              if (check && check.src === f.cur && pushed.includes(check.dst)) {
+                out.push({ k, kind: 'add', nodes: pushed, caption: `${checkText(check)} — added ${list(pushed)} to ${into(F)}.` });
+                check = null; lastAdd = null;
+              } else {
+                flush();
+                if (lastAdd && out[out.length - 1] === lastAdd && lastAdd.src === f.cur) { lastAdd.nodes.push(...pushed); lastAdd.k = k; }
+                else { lastAdd = { k, kind: 'add', src: f.cur, nodes: [...pushed] }; out.push(lastAdd); }
+                lastAdd.caption = `Added ${list(lastAdd.nodes)} to ${into(F)}.`;
+              }
+            }
+          }
+          if (f.check && decs[k]) {
+            flush();
+            const [src, dst] = f.check.edge.split('>');
+            check = { k, src, dst, value: f.check.value, test: decs[k].test };
+          }
+        });
+        flush();
+        const events = out.map(({ k, kind, caption, nodes }) => ({ k, kind, caption, nodes: nodes.map(L) }));
+        if (!events.length) return [];
+        const lastK = steps.length - 1, said = noAddress((run.stdout || '').trim()).split('\n').filter(Boolean);
+        const shown = said.slice(-3).join(' · '), clip = shown.length > 120 ? `${shown.slice(0, 117)}…` : shown;
+        const end = run.error && run.error.type === 'StepLimit' || run.stopped === 'step_limit' ? 'Stopped at the step limit.'
+          : run.error && run.error.type === 'TimeLimit' || run.stopped === 'time_limit' ? 'Stopped at the time limit.'
+          : run.error ? `Stopped — ${run.error.type}: ${run.error.message}`
+          : clip ? `Finished — printed ${clip}` : 'Finished.';
+        if (events[events.length - 1].k === lastK) events[events.length - 1].caption += ` ${end}`;
+        else events.push({ k: lastK, kind: 'end', caption: end, nodes: [] });
+        return events;
+      }
+      window.scratchEvents = buildEvents;
       // ---- Dependency graphs (AoC-style "X is defined from Y and Z"): a dict you pick under "Draw as a graph", whose
       // values MENTION other keys of the same dict (inside tuples, lists, strings — any shape). Edges: key → each key its
       // value mentions. The view follows your recursion from the stored stream only (no re-run):
@@ -1711,7 +1793,7 @@
         const run = window.scratchRun; if (!run) return;
         const had = !!run.dep; applyDepPick(run);
         if (had && !run.dep) stageBack();   // the graph goes; the other devices draw over the stage as usual
-        showStep(run.current);
+        landOn(run.current);
       });
       // ---- Scratch S13: the call-stack strip. The worker records the stack at every step (routes.py _stack_recorder:
       // run.stacks[k] = {depth, frames: innermost first}) and the calls that RETURN after step k (run.returns[k],
@@ -1878,7 +1960,7 @@
         const run = window.scratchRun, body = $('scratch-vars-body');
         if (!run || !run.steps.length) { body.replaceChildren(el('p', 'muted', run && run.error ? 'No step ran.' : 'Nothing ran.')); return; }
         k = Math.max(0, Math.min(run.steps.length - 1, k));
-        const st = run.steps[k]; run.current = k;
+        const st = run.steps[k]; run.current = k; run.evIndex = eventAt(run, k);
         const isErr = run.errorStep && run.errorStep.index === k, dec = run.decisions ? run.decisions[k] : null;
         markLine(st.line, isErr ? 'stop' : 'cur', dec ? dec.value : null);
         // Scratch S8: the variables panel — the lesson execute panel's markup and rule (app.js watchValue/codePanel):
@@ -1939,30 +2021,78 @@
         drawStack(k);  // S13
         drawOutput(k); // sp24
         motionPlay(motionFirst);   // anim-1: move from the old frame to the new one
-        $('scratch-scrub').value = String(k); $('scratch-stepno').textContent = `${k + 1} / ${run.steps.length}`;
-        $('ctl-back').disabled = k === 0; $('ctl-fwd').disabled = k === run.steps.length - 1;
+        showNav(run, k);
       }
+      // ---- Step by Events | Lines. A graph traversal with events (buildEvents) steps event to event by default:
+      // Step, ← →, Home/End, the scrubber and Play all move by events, each showing its event's step k. By lines,
+      // everything moves line by line as before and the caption quietly names the latest event so far.
+      let stepBy = 'events';
+      const hasEvents = (r) => !!(r && r.events && r.events.length && r.graph && !r.dep);
+      const byEvents = (r) => hasEvents(r) && stepBy === 'events';
+      const EVENT_PACE = 2.5;   // Play waits this many lines' time per event
+      function eventAt(r, k) {   // the latest event at or before step k, or -1
+        let i = -1; if (r && r.events) r.events.forEach((e, j) => { if (e.k <= k) i = j; });
+        return i;
+      }
+      const curPos = (r) => (byEvents(r) ? r.evIndex : r.current);
+      const lastPos = (r) => (byEvents(r) ? r.events.length - 1 : r.steps.length - 1);
+      function goPos(i) {
+        const r = window.scratchRun; if (!r || !r.steps.length) return;
+        if (byEvents(r)) showStep(r.events[Math.max(0, Math.min(r.events.length - 1, i))].k);
+        else showStep(i);
+      }
+      function landOn(k) {   // step k, or by events the latest event at or before it (the first event when none)
+        const r = window.scratchRun; if (!r) return;
+        if (byEvents(r)) goPos(Math.max(0, eventAt(r, k))); else showStep(k);
+      }
+      function showNav(run, k) {
+        const evs = hasEvents(run), byEv = byEvents(run), i = run.evIndex, scrub = $('scratch-scrub');
+        $('scratch-stepby').hidden = !evs;
+        $('step-events').setAttribute('aria-checked', String(stepBy === 'events')); $('step-lines').setAttribute('aria-checked', String(stepBy !== 'events'));
+        if (byEv) {
+          scrub.max = String(run.events.length - 1); scrub.value = String(Math.max(0, i)); scrub.setAttribute('aria-label', 'Jump to event');
+          $('scratch-stepno').textContent = `Event ${i + 1} of ${run.events.length} · line ${run.steps[k].line}`;
+          $('ctl-back').disabled = i <= 0; $('ctl-fwd').disabled = i >= run.events.length - 1;
+        } else {
+          scrub.max = String(run.steps.length - 1); scrub.value = String(k); scrub.setAttribute('aria-label', 'Jump to step');
+          $('scratch-stepno').textContent = `${k + 1} / ${run.steps.length}`;
+          $('ctl-back').disabled = k === 0; $('ctl-fwd').disabled = k === run.steps.length - 1;
+        }
+        const cap = $('scratch-caption'), e = evs && i >= 0 ? run.events[i] : null;
+        cap.hidden = !e; cap.textContent = e ? e.caption : '';
+        cap.classList.toggle('quiet', !byEv);
+        if (e) { cap.dataset.kind = e.kind; cap.dataset.event = String(i); } else { delete cap.dataset.kind; delete cap.dataset.event; }
+      }
+      function setStepBy(mode) {
+        const r = window.scratchRun; if (stepBy === mode) return;
+        stepBy = mode; pause();
+        if (r && r.steps.length) landOn(r.current);
+      }
+      $('step-events').addEventListener('click', () => setStepBy('events'));
+      $('step-lines').addEventListener('click', () => setStepBy('lines'));
       const playing = () => timer !== null;
       function pause() { if (timer !== null) { clearTimeout(timer); timer = null; } $('ctl-play').textContent = 'Play'; }
       // one timeout per step, each at the current speed
+      const waitMs = () => stepMs() * (byEvents(window.scratchRun) ? EVENT_PACE : 1);
       function tick() {
-        const r = window.scratchRun; if (!r || r.current >= r.steps.length - 1) { pause(); return; }
-        showStep(r.current + 1);
-        if (timer !== null) timer = setTimeout(tick, stepMs());
+        const r = window.scratchRun; if (!r || curPos(r) >= lastPos(r)) { pause(); return; }
+        goPos(curPos(r) + 1);
+        if (timer !== null) timer = setTimeout(tick, waitMs());
       }
       function play() {
         const run = window.scratchRun; if (!run || !run.steps.length) return;
-        if (run.current >= run.steps.length - 1) showStep(0);   // Play at the end starts over
+        if (curPos(run) >= lastPos(run)) goPos(0);   // Play at the end starts over
         $('ctl-play').textContent = 'Pause';
-        timer = setTimeout(tick, stepMs());
+        timer = setTimeout(tick, waitMs());
       }
       speedSel.addEventListener('change', () => {
         try { localStorage.setItem(SPEED_KEY, speedSel.value); } catch { /* storage blocked */ }
-        if (playing()) { clearTimeout(timer); timer = setTimeout(tick, stepMs()); }   // takes effect now, not after the old wait
+        if (playing()) { clearTimeout(timer); timer = setTimeout(tick, waitMs()); }   // takes effect now, not after the old wait
       });
       function clearRunView() {
         pause(); window.scratchRun = null; markLine(null); markStale();
         $('scratch-scrubber').hidden = true; $('ctl-back').disabled = false; $('ctl-fwd').disabled = false;
+        $('scratch-stepby').hidden = true; $('scratch-caption').hidden = true; $('scratch-caption').textContent = '';
         $('scratch-vars-body').replaceChildren(el('p', 'muted', 'Run your code to see every variable, step by step.'));
         $('scratch-stackwrap').replaceChildren();   // S13
         $('scratch-output').hidden = true; $('scratch-stdout').textContent = '';   // sp24: no stale output after Stop / Edit / a new Run
@@ -2151,6 +2281,7 @@
           window.scratchRun.shownAs = asGraph ? 'graph' : ty === 'string' ? 'string' : null;
           if (asGraph) {   // S12: the graph device (the dict device skips the graph itself)
             window.scratchRun.graph = buildGraphFrames(window.scratchRun, structure, res, usesPasted && structure === pasted && lastShown && lastShown.type === 'graph' ? (lastShown.reprs || lastShown.nodes.map(nodeRepr)) : []);
+            window.scratchRun.events = buildEvents(window.scratchRun);
           } else if (structure) {
             window.scratchRun.list = buildListFrames(window.scratchRun, structure);
             // S13: with no paste, code that never builds a list keeps the stage as it is. With a paste, the device
@@ -2172,8 +2303,9 @@
           else status(`Ran ${n} step${n === 1 ? '' : 's'}.` + skippedNote(res));
           markStale();   // edited while it ran: stale from the start
           if (n) { $('scratch-scrub').max = String(n - 1); $('scratch-scrubber').hidden = false; }
+          stepBy = 'events';   // a traversal with events starts stepping by events
           // S13: a RecursionError freezes at max depth; S14: a step-cap run freezes on its cap step (the structure stuck mid-loop)
-          showStep(window.scratchRun.recursion ? window.scratchRun.recursion.step : res.stopped ? n - 1 : 0);
+          landOn(window.scratchRun.recursion ? window.scratchRun.recursion.step : res.stopped ? n - 1 : 0);
           revealStage();
         } finally { if (token === runToken) $('ctl-run').disabled = false; }
       }
@@ -2188,9 +2320,9 @@
       }
       $('ctl-run').addEventListener('click', () => run());
       $('ctl-play').addEventListener('click', () => (playing() ? pause() : play()));
-      $('ctl-back').addEventListener('click', () => { pause(); if (window.scratchRun) showStep(window.scratchRun.current - 1); });
-      $('ctl-fwd').addEventListener('click', () => { pause(); if (window.scratchRun) showStep(window.scratchRun.current + 1); });
-      $('scratch-scrub').addEventListener('input', (e) => { pause(); if (window.scratchRun) showStep(Number(e.target.value)); });
+      $('ctl-back').addEventListener('click', () => { pause(); if (window.scratchRun) goPos(curPos(window.scratchRun) - 1); });
+      $('ctl-fwd').addEventListener('click', () => { pause(); if (window.scratchRun) goPos(curPos(window.scratchRun) + 1); });
+      $('scratch-scrub').addEventListener('input', (e) => { pause(); if (window.scratchRun) goPos(Number(e.target.value)); });
       $('ctl-stop').addEventListener('click', stop);
       // Keyboard: ← → step, Space play/pause, Home/End first/last step — not while typing (the code box, the input,
       // the speed select, the scrubber) and not with a modifier. Space plays only when focus is on the page or a
@@ -2200,8 +2332,8 @@
         const t = e.target instanceof Element ? e.target : null;
         if (t && (t.isContentEditable || /^(TEXTAREA|INPUT|SELECT)$/.test(t.tagName))) return;
         const r = window.scratchRun; if (!r || !r.steps.length) return;
-        const go = { ArrowLeft: () => r.current - 1, ArrowRight: () => r.current + 1, Home: () => 0, End: () => r.steps.length - 1 }[e.key];
-        if (go) { e.preventDefault(); pause(); showStep(go()); return; }
+        const go = { ArrowLeft: () => curPos(r) - 1, ArrowRight: () => curPos(r) + 1, Home: () => 0, End: () => lastPos(r) }[e.key];
+        if (go) { e.preventDefault(); pause(); goPos(go()); return; }
         if (e.key !== ' ' || e.shiftKey) return;
         if (t && t.closest('button, a[href], summary, [role=button], [role=radio], [role=checkbox], [role=tab], [role=link]')) return;
         e.preventDefault(); if (!e.repeat) (playing() ? pause() : play());
