@@ -74,6 +74,7 @@ Then open `http://127.0.0.1:8000/` (or `/scratch.html`). The first load takes a 
   - `node lessons.smoke.js`: LeetCode problems say how they're judged; a printed tuple matches an expected list.
   - `node devices.smoke.js`: the stage's Counter / defaultdict / OrderedDict cards, deques and tuples, grids, sets (`SHOTS=<dir>` saves screenshots).
   - `node graphdeps.smoke.js`: the Text input (multi-line puzzle text) (pasted or loaded from a file, full-size inputs) and "Draw as a graph": a picked dict drawn in layers, with zoom / pan / Follow for big graphs, following the recursion (waiting calls gray, base cases green, resolved values, cache hits) (`SHOTS=<dir>` saves screenshots).
+  - `node traversal.smoke.js`: Graph mode over BFS, recursive DFS, stack DFS and BFS with (node, dist) tuples: walked edges only on calls, rejected neighbour checks shown as skipped, a popped-and-rejected node (`continue`) not counted as a visit.
   - `node editor.smoke.js`: the code editors' Tab / Shift+Tab / Enter / Backspace, undo, Esc then Tab, Ctrl+Enter.
   - `node layout.smoke.js`: the Scratch Pad layout at 1280×720, 1440×900 and 390×844 (`SHOTS=<dir>` saves screenshots).
   - `node mechanics.smoke.js`: Scratch Pad run mechanics (boot status, Stop, Play speed, keyboard stepping, slow runs).

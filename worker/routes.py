@@ -112,21 +112,29 @@ def _walk_roles(code, structure):
     """Scratch S12, static: what the graph device needs besides _index_users.
     loop_users — For-loop target names whose iterable contains `structure[...]` (`for nxt in graph[node]`,
                  `for nxt in sorted(graph[node])`): the neighbour being considered.
+    loop_lines — those same loops as {line, body, var}: the `for` line, its first body line and the target. A step
+                 on `line` followed by a step on `body` (re)binds `var`: one neighbour check.
     entry_lines — the first body line of every function: a step there is a call ARRIVING at a node (a step
-                 elsewhere that changes the current node is a return, i.e. backtracking, not a visit)."""
+                 elsewhere that changes the current node is a return, i.e. backtracking, not a visit).
+    continue_lines — every `continue` statement: reached right after a pop with nothing changed in between,
+                 the popped node was rejected (`if node in seen: continue`), not visited."""
     import ast
     try:
         tree = ast.parse(code)
     except SyntaxError:
-        return {"loop_users": [], "entry_lines": []}
-    loops, entries = set(), set()
+        return {"loop_users": [], "loop_lines": [], "entry_lines": [], "continue_lines": []}
+    loops, loop_lines, entries, conts = set(), [], set(), set()
     for node in ast.walk(tree):
         if isinstance(node, (ast.For, ast.AsyncFor)) and isinstance(node.target, ast.Name):
             if any(isinstance(n, ast.Subscript) and isinstance(n.value, ast.Name) and n.value.id == structure for n in ast.walk(node.iter)):
                 loops.add(node.target.id)
+                loop_lines.append({"line": node.lineno, "body": node.body[0].lineno, "var": node.target.id})
         elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.body:
             entries.add(node.body[0].lineno)
-    return {"loop_users": sorted(loops), "entry_lines": sorted(entries)}
+        elif isinstance(node, ast.Continue):
+            conts.add(node.lineno)
+    return {"loop_users": sorted(loops), "loop_lines": sorted(loop_lines, key=lambda x: x["line"]),
+            "entry_lines": sorted(entries), "continue_lines": sorted(conts)}
 
 
 def _scratch_time(cap):
