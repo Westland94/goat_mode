@@ -42,6 +42,11 @@
         <div id="scratch-scrubber" class="sp-scrub" hidden>
           <input type="range" id="scratch-scrub" min="0" max="0" value="0" step="1" aria-label="Jump to step">
           <span id="scratch-stepno" class="muted"></span>
+          <span id="scratch-stepby" class="sp-stepby" role="radiogroup" aria-label="Step by" hidden>
+            <span class="muted" aria-hidden="true">Step by:</span>
+            <button type="button" class="sp-seg" id="step-events" role="radio" aria-checked="true" title="Step from one thing the traversal does to the next">Events</button>
+            <button type="button" class="sp-seg" id="step-lines" role="radio" aria-checked="false" title="Step one line at a time">Lines</button>
+          </span>
         </div>
         <p id="scratch-shortcuts" class="muted sp-shortcuts"><small>← → step · Space play · Home/End</small></p>
         <label class="muted sp-recsetup" hidden title="Off: the lines before your first function call (reading the input) run at full speed and aren't recorded"><input type="checkbox" id="ctl-record-setup"> <small>Record setup too</small></label>
@@ -101,6 +106,7 @@
         <label for="scratch-graph-pick" class="muted">Draw as a graph:</label>
         <select id="scratch-graph-pick" class="sp-speed"><option value="">— pick a dict —</option></select>
       </div>
+      <p id="scratch-caption" class="sp-caption" aria-live="polite" hidden></p>
       <div id="scratch-render" aria-live="polite"><p class="muted" id="scratch-empty">Your structure will appear here.</p></div>
     </section>
 
