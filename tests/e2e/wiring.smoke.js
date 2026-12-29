@@ -1,0 +1,169 @@
+// Wiring workbench (wiring/): rule checks in node, then the acceptance tests in a real browser.
+// node tests/e2e/wiring.smoke.js   (exit code 1 on failure). SHOTS=<dir> also writes screenshots.
+const fs = require('fs'), path = require('path'), os = require('os');
+const { openPage, REPO } = require('./harness');
+const V = require(path.join(REPO, 'wiring/parts.js')), M = require(path.join(REPO, 'wiring/model.js'));
+
+const failures = [];
+function check(ok, what, got) { console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}${ok ? '' : ` (got ${JSON.stringify(got)})`}`); if (!ok) failures.push(what); }
+const near = (a, b, t = 0.05) => Math.abs(a - b) <= t;
+
+// ---------------------------------------------------------------- rules
+function rules() {
+  const base = V.defaultScene();
+  const loud = (s) => M.validate(s).filter((i) => i.severity !== 'info');
+  check(loud(base).map((i) => i.ruleId).join() === 'battery-unconfirmed', 'default scene: the battery is the only warning', loud(base));
+  // Re-land one end of a wire; expect this rule and severity; when a fix is offered, applying it must clear the wire.
+  const cases = [
+    ['irL_out', 'hat', 'p2_sig', 'ir-out-pwm', 'error'], ['irL_out', 'hat', 'd4_gnd', 'ir-out-power', 'error'], ['irL_out', 'hat', 'd4_vcc', 'ir-out-power', 'error'], ['irL_out', 'hat', 'a0_sig', 'ir-out-port', 'error'], ['irL_out', 'hat', 'd17_sig', 'ir-map', 'warning'],
+    ['irC_vcc', 'hat', 'd27_sig', 'ir-vcc', 'error'], ['irC_vcc', 'hat', 'd27_gnd', 'ir-vcc', 'error'], ['irC_vcc', 'hat', 'p0_vcc', 'ir-vcc-5v', 'warning'], ['irR_gnd', 'hat', 'd22_vcc', 'ir-gnd', 'error'], ['irR_gnd', 'hat', 'd22_sig', 'ir-gnd', 'error'],
+    ['mL1', 'hat', 'm3_a', 'motor-m3', 'error'], ['mL1', 'hat', 'm2_a', 'motor-map', 'warning'], ['mR1', 'hat', 'm1_a', 'motor-map', 'warning'], ['mR1', 'hat', 'd17_sig', 'motor-pin', 'error'], ['mR1', 'hat', 'p0_sig', 'motor-pin', 'error'], ['mR1', 'hat', 'i2c_2', 'motor-pin', 'error'],
+    ['pan_sig', 'hat', 'd17_sig', 'servo-digital', 'warning'], ['pan_vcc', 'hat', 'd17_vcc', 'servo-digital', 'error'], ['pan_sig', 'hat', 'p9_sig', 'servo-shared', 'error'], ['pan_sig', 'hat', 'p2_vcc', 'servo-column', 'error'], ['tilt_sig', 'hat', 'p3_sig', 'servo-map', 'warning'],
+    ['hx_dat', 'esp', 'io13', 'hx-gpio13', 'warning'], ['hx_dat', 'esp', 'io12', 'hx-gpio', 'warning'], ['hx_vcc', 'esp', 'gnd_l22', 'hx-power', 'error'], ['hx_gnd', 'esp', '5vin_l21', 'hx-power', 'error'],
+    ['bat_vcc', 'hat', 'bat_1', 'battery-order', 'error'], ['bat_vcc', 'hat', 'd17_vcc', 'battery-port', 'error'], ['cam_usb', 'hat', 'usbc', 'hat-usbc', 'error'], ['cam_usb', 'esp', 'usb_l', 'usb-port', 'error'], ['chg_usb', 'pi', 'h1', 'supply-mismatch', 'error'], ['chg_usb', 'pi', 'h7', 'over-voltage', 'error'],
+  ];
+  for (const [id, c, p, rule, sev] of cases) {
+    const s = V.defaultScene(), w = s.wires.find((x) => x.id === id); w.toComponentId = c; w.toPinId = p;
+    const i = M.validate(s).find((x) => x.wireId === id && x.ruleId === rule);
+    check(i && i.severity === sev, `rule ${rule}: ${id} -> ${p} is ${sev === 'error' ? 'an error' : 'a warning'}`, M.validate(s).filter((x) => x.wireId === id).map((x) => x.ruleId));
+    if (i && i.fix) { for (const f of i.fix) { const x = s.wires.find((y) => y.id === f.wireId); x[f.end + 'ComponentId'] = f.compId; x[f.end + 'PinId'] = f.pinId; } const left = loud(s).filter((x) => x.wireId === id && x.severity === 'error'); check(!left.length, `  fix for ${rule} clears it`, left.map((x) => x.ruleId)); }
+  }
+  const wire = (from, to) => { const s = V.defaultScene(); s.wires.push({ id: 'x', fromComponentId: from[0], fromPinId: from[1], toComponentId: to[0], toPinId: to[1], label: 'x', color: '#222222', status: 'planned', notes: '', bendPointsMm: [], overrides: [], checked: false }); return M.validate(s).filter((i) => i.wireId === 'x').map((i) => i.ruleId); };
+  check(wire(['esp', 'usb_l'], ['hat', 'usbc']).includes('hat-usbc'), 'rule hat-usbc: ESP32 powered from the HAT charging port', wire(['esp', 'usb_l'], ['hat', 'usbc']));
+  check(wire(['irL', 'out'], ['irC', 'out']).includes('two-outputs'), 'rule two-outputs', wire(['irL', 'out'], ['irC', 'out']));
+  check(wire(['pi', 'h2'], ['pi', 'h7']).length > 0 && wire(['pi', 'h2'], ['esp', 'gnd_l22']).includes('power-ground'), 'rule power-ground', wire(['pi', 'h2'], ['esp', 'gnd_l22']));
+  check(wire(['esp', '5vin_l21'], ['esp', '3v3_l1']).length > 0 && wire(['pi', 'h2'], ['esp', '3v3_l1']).includes('supply-mismatch'), 'rule supply-mismatch', wire(['pi', 'h2'], ['esp', '3v3_l1']));
+  check(wire(['irL', 'gnd'], ['hat', 'd27_gnd']).includes('shared-pin'), 'rule shared-pin', wire(['irL', 'gnd'], ['hat', 'd27_gnd']));
+  { const s = V.defaultScene(); s.wires = s.wires.filter((w) => w.id !== 'irL_out'); check(M.validate(s).some((i) => i.ruleId === 'unconnected' && i.compId === 'irL'), 'rule unconnected'); }
+  { const s = V.defaultScene(); s.wires.find((w) => w.id === 'irL_out').lengthMm = 30; check(M.validate(s).some((i) => i.ruleId === 'too-short'), 'rule too-short'); }
+  { const s = V.defaultScene(); const c = s.components.find((x) => x.id === 'irL'); c.xMm = 140; c.yMm = 165; check(M.validate(s).some((i) => i.ruleId === 'overlap' && i.compId === 'irL'), 'rule overlap'); }
+  { const s = V.defaultScene(); const w = s.wires.find((x) => x.id === 'bat_gnd'); s.wires.filter((x) => x.cableId === 'bat').forEach((x) => { x.status = 'verified'; }); check(w && !M.validate(s).some((i) => i.ruleId === 'battery-unconfirmed'), 'battery warning clears once its wires are verified'); }
+  // geometry against the makers' drawings
+  const pin = (t, id) => V.PARTS[t].pins.find((p) => p.id === id);
+  check(near(pin('pi3b', 'h3').xMm - pin('pi3b', 'h1').xMm, 2.54, 0.02) && near(pin('fusion_hat', 'd27_sig').xMm - pin('fusion_hat', 'd22_sig').xMm, 2.54, 0.06), 'header pitch is 2.54 mm on the Pi and the HAT rows');
+  check(['d22', 'd27', 'd4', 'd17'].every((d, i, a) => !i || pin('fusion_hat', d + '_sig').xMm > pin('fusion_hat', a[i - 1] + '_sig').xMm) && pin('fusion_hat', 'd4_sig').yMm < pin('fusion_hat', 'd4_vcc').yMm && pin('fusion_hat', 'd4_vcc').yMm < pin('fusion_hat', 'd4_gnd').yMm, 'HAT digital block: 22, 27, 4, 17 across; SIG, 3V3, GND from inside to edge');
+  const e = ['io13', 'io14', '5vin_l21', 'gnd_l22'].map((id) => pin('esp32s3', id).yMm); check(e.every((y, i) => !i || near(y - e[i - 1], 2.54, 0.02)), 'ESP32 edge runs 13, 14, 5Vin, GND with no gaps', e);
+  const bad = [['{', /not valid JSON/], ['{}', /not a Vesper/], [JSON.stringify({ ...base, schema: 99 }), /version 99/], [JSON.stringify({ ...base, wires: [{ ...base.wires[0], toPinId: 'nope' }] }), /not in the file/]];
+  for (const [t, re] of bad) { let m = ''; try { M.parseScene(t); } catch (x) { m = x.message; } check(re.test(m), `bad import explained: ${re.source}`, m); }
+}
+
+// ---------------------------------------------------------------- browser
+async function ui() {
+  const open = (o) => openPage('/wiring/', { acceptDownloads: true, ...o });
+  const { page, logs, close } = await open(); const shot = async (n) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, n + '.png') }); };
+  page.setDefaultTimeout(6000); await page.waitForFunction(() => window.vesper);
+  const at = (c, p) => page.evaluate(([a, b]) => window.vesper.screenOf(a, b), [c, p]);
+  const scene = () => page.evaluate(() => JSON.parse(JSON.stringify(window.vesper.scene())));
+  const W = async (id) => (await scene()).wires.find((w) => w.id === id), C = async (id) => (await scene()).components.find((c) => c.id === id);
+  const drag = async (a, b) => { await page.mouse.move(a.x, a.y); await page.mouse.down(); await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 }); await page.mouse.move(b.x, b.y, { steps: 4 }); await page.mouse.up(); };
+  const pop = () => page.evaluate(() => document.getElementById('pop').hidden ? null : document.getElementById('pop').textContent);
+  const reload = async () => { await page.waitForTimeout(250); await page.reload(); await page.waitForFunction(() => window.vesper); };
+  const pickWire = async (id) => { await page.click('[data-tab=check]'); await page.click('[data-act=filter][data-k=all]'); await page.click(`[data-act=wire][data-id=${id}]`); };
+  const pickPart = async (id) => { await page.click('[data-tab=parts]'); await page.click(`[data-act=part][data-id=${id}]`); };
+  await shot('01-default');
+
+  // 1 relative scale, grid, scale bar
+  const k = (await page.evaluate(() => window.vesper.view())).k, h = [await at('pi', 'h1'), await at('pi', 'h39')];
+  check(near(h[1].x - h[0].x, 19 * 2.54 * k, 0.5), '1 Pi header spans 48.26 mm at the current zoom', h);
+  const bar = await page.evaluate(() => ({ px: document.querySelector('#scale i').getBoundingClientRect().width, mm: +document.getElementById('scale').dataset.mm, grid: document.querySelectorAll('#gGrid rect').length }));
+  check(near(bar.px, bar.mm * k, 0.6) && bar.grid > 0, '1 scale bar matches the zoom and the grid is drawn', bar);
+  const s0 = await scene(); const pi = s0.components.find((c) => c.id === 'pi'), hat = s0.components.find((c) => c.id === 'hat');
+  check(pi.xMm === hat.xMm && pi.yMm === hat.yMm && pi.widthMm === 85 && pi.heightMm === 56, '1 the HAT sits on the Pi, holes aligned');
+  // 2 provenance
+  await page.click('[data-tab=parts]'); const parts = await page.$$eval('.part', (l) => l.map((e) => e.textContent));
+  check(parts.length === 14 && parts.every((t) => /manufacturer|datasheet|measured|estimated/.test(t)) && parts.filter((t) => /not measured/.test(t)).length === 6, '2 all 14 parts show a size and its source; 6 say "not measured"', parts.map((t) => t.slice(0, 80)));
+  // 3-5 default wiring
+  const to = (id) => { const w = s0.wires.find((x) => x.id === id); return `${w.toComponentId}.${w.toPinId}`; };
+  check([to('mL1'), to('mL2'), to('mR1'), to('mR2')].join() === 'hat.m1_a,hat.m1_b,hat.m0_a,hat.m0_b', '3 left motor on M1, right motor on M0');
+  check(['L4', 'C27', 'R22'].every((x) => ['gnd:gnd', 'vcc:vcc', 'out:sig'].every((m) => { const [a, b] = m.split(':'); return to(`ir${x[0]}_${a}`) === `hat.d${x.slice(1)}_${b}`; })), '4 receivers on GPIO4 / 27 / 22 in the right columns');
+  check([to('hx_dat'), to('hx_vcc'), to('hx_gnd')].join() === 'esp.io14,esp.5vin_l21,esp.gnd_l22', '5 HX-53 on GPIO14, 5Vin, GND');
+
+  // 6 drag a part
+  await pickWire('irR_out'); await page.click('[data-tab=inspect]'); const len0 = await page.textContent('#len'); await page.click('#fit');
+  const c0 = await C('irR'), p0 = await at('irR', 'out'); await drag({ x: p0.x - 2, y: p0.y + 14 * k }, { x: p0.x + 30 * k, y: p0.y + 24 * k });
+  const c1 = await C('irR'), p1 = await at('irR', 'out');
+  const endOf = (id) => page.evaluate((w) => { const d = document.querySelector(`[data-wire="${w}"] path`).getAttribute('d'); return d.match(/^M([\d.-]+) ([\d.-]+)/).slice(1).map(Number); }, id);
+  const worldPin = (c, id) => M.pinWorld(c, c.pins.find((p) => p.id === id));
+  check(c1.xMm !== c0.xMm && p1.x > p0.x + 20, '6 dragging moves the part', [c0.xMm, c1.xMm]);
+  let e = await endOf('irR_out'), q = worldPin(c1, 'out'); check(near(e[0], q.x) && near(e[1], q.y), '6 its wires follow', [e, q]);
+  await pickWire('irR_out'); await page.click('[data-tab=inspect]'); check(await page.textContent('#len') !== len0, '6 the drawn length updates', len0);
+  // 7 rotate
+  await pickPart('irR'); await page.click('[data-act=rot][data-d="90"]'); const c2 = await C('irR'); e = await endOf('irR_out'); q = worldPin(c2, 'out');
+  check(c2.rotationDeg === 90 && near(e[0], q.x) && near(e[1], q.y) && !near(q.x, worldPin(c1, 'out').x, 1), '7 after a 90 degree turn the wire still ends on OUT', [c2.rotationDeg, e, q]);
+  await page.click('[data-act=flip]'); const cf = await C('irR'); e = await endOf('irR_out'); q = worldPin(cf, 'out'); check(cf.flipped && near(e[0], q.x) && near(e[1], q.y), '7 the back view mirrors the pins and wires follow'); await shot('02-flipped');
+  await page.click('#undo'); await page.click('#undo'); check((await C('irR')).rotationDeg === 0, 'undo steps back through the edits');
+  // 8 pin to pin
+  await pickPart('hat'); const n0 = (await scene()).wires.length; await drag(await at('hat', 'd17_sig'), await at('hat', 'i2c_2')); let s = await scene();
+  check(s.wires.length === n0 + 1 && [s.wires[n0].fromPinId, s.wires[n0].toPinId].sort().join() === 'd17_sig,i2c_2', '8 dragging pin to pin adds a wire', s.wires.length); await page.click('#undo');
+  // 9 receiver OUT to a servo port, by dragging the wire's end
+  await pickWire('irL_out'); await drag(await at('hat', 'd4_sig'), await at('hat', 'p3_sig')); let t = await pop(); await shot('03-ir-popup');
+  check(/Error/.test(t) && /servo\/PWM/.test(t) && /GPIO4 SIG/.test(t) && /Fix it/.test(t) && /Undo wire/.test(t), '9 receiver OUT on P3 opens the error with a fix', t);
+  check(await page.evaluate(() => !!document.querySelector('[data-issue^="ir-out-pwm"]')), '9 a red badge sits on the wire');
+  await page.click('[data-pop=fix]'); check((await W('irL_out')).toPinId === 'd4_sig' && !(await pop()), '9 Fix it returns OUT to GPIO4 SIG', (await W('irL_out')).toPinId);
+  await drag(await at('hat', 'd4_sig'), await at('hat', 'p3_sig')); await page.click('[data-pop=undo]'); check((await W('irL_out')).toPinId === 'd4_sig', '9 Undo wire puts it back');
+  // 10 left motor to M3
+  await pickWire('mL1'); await drag(await at('hat', 'm1_a'), await at('hat', 'm3_a')); t = await pop(); check(/M3/.test(t) && /old teleop/.test(t) && (await W('mL1')).toPinId === 'm3_a', '10 left motor on M3 opens the motor map popup', t);
+  // 12 keep anyway
+  await page.click('[data-pop=keep]'); check(await page.isDisabled('[data-pop=keep-save]'), '12 a reason is required'); await page.fill('#keep-why', 'Testing <b>M3</b>'); await page.click('[data-pop=keep-save]');
+  await reload(); const o = (await W('mL1')).overrides; check(o.length === 1 && o[0].reason === 'Testing <b>M3</b>' && o[0].ruleId === 'motor-m3', '12 the override survives a reload', o);
+  await page.click('[data-tab=warn]'); check(/Kept anyway[\s\S]*Testing <b>M3<\/b>/.test(await page.textContent('#panel')), '12 it is listed as kept, with the reason (as text)');
+  // 11 HW-201 as the transmitter, three ways
+  await page.click('[data-menu=add]'); await page.click('[data-add=hw201]'); const hw = (await scene()).components.find((c) => c.type === 'hw201');
+  await page.click('#fit'); await page.click('[data-tool=wire]'); for (const [c, p] of [[hw.id, 'out'], ['esp', 'io14']]) { const z = await at(c, p); await page.mouse.click(z.x, z.y); }
+  t = await pop(); check(/HW-201 used as the dock transmitter/.test(t) && /blue potentiometer/.test(t) && /black receiver/.test(t), '11 HW-201 OUT on GPIO14 opens the identification popup', t); await shot('04-hw201'); await page.click('[data-pop=undo]'); await page.click('[data-tool=select]');
+  await pickPart(hw.id); await page.fill('[data-f=name]', 'HX-53 beacon'); await page.press('[data-f=name]', 'Tab'); check(/HW-201/.test(await pop()), '11 naming an HW-201 as the HX-53 opens it too', await pop()); await page.click('[data-pop=close]');
+  await pickPart('hx'); await page.check('[data-f="looksLike.pot"]'); check(/HW-201/.test(await pop()), '11 ticking "blue potentiometer" on the HX-53 opens it too', await pop()); await page.click('[data-pop=close]');
+  // 13 checklist, 14 field edits
+  await page.click('[data-tab=check]'); await page.click('[data-act=filter][data-k=all]'); await page.check('[data-check=irC_out]');
+  await pickWire('irC_out'); await page.click('[data-tab=inspect]'); await page.fill('[data-f=label]', 'Centre signal'); await page.selectOption('[data-f=status]', 'suspect'); await page.fill('[data-f=notes]', 'loose "crimp" <x>'); await page.press('[data-f=notes]', 'Tab');
+  await pickPart('irC'); await page.fill('[data-f=widthMm]', '18'); await page.press('[data-f=widthMm]', 'Tab'); await reload();
+  let w = await W('irC_out'), c = await C('irC'); check(w.checked === true, '13 the tick survives a reload');
+  check(w.label === 'Centre signal' && w.status === 'suspect' && w.notes === 'loose "crimp" <x>' && c.widthMm === 18 && c.dimensionProvenance === 'measured', '14 label, status, notes and size survive a reload', [w, c.widthMm, c.dimensionProvenance]);
+  check(near(c.pins.find((p) => p.id === 'out').xMm, (5 + 5.08) * 18 / 15, 0.01), '14 pins rescale with the part', c.pins.map((p) => p.xMm));
+  await page.click('[data-tab=check]'); await page.click('[data-act=filter][data-k=dock]'); check((await page.$$('.item')).length === 3, 'the dock filter lists 3 wires');
+  // 15 measure
+  await page.click('#fit'); await page.click('[data-tool=measure]'); for (const p of ['h1', 'h39']) { const z = await at('pi', p); await page.mouse.click(z.x, z.y); }
+  check(/^48\.3 mm/.test(await page.textContent('#hint')), '15 measuring header pin 1 to 39 gives 48.3 mm', await page.textContent('#hint')); await shot('05-measure'); await page.click('[data-tool=select]');
+  // 16 export, import, reset; 17
+  const save = async (kind) => { await page.click('[data-menu=file]'); const [d] = await Promise.all([page.waitForEvent('download'), page.click(`[data-file=${kind}]`)]); const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'vw-')), d.suggestedFilename()); await d.saveAs(f); return f; };
+  const reset = async () => { await page.click('[data-menu=file]'); await page.click('[data-file=reset]'); await page.click('#dlg button[value=yes]'); await page.waitForFunction(() => document.getElementById('undo').disabled === false && !document.getElementById('dlg').open); await page.waitForTimeout(80); };
+  const kept = await scene(), f = await save('json');
+  await reset(); s = await scene(); const d = V.defaultScene(); check(JSON.stringify([s.components, s.wires]) === JSON.stringify([d.components, d.wires]), '17 reset restores the default scene');
+  await page.setInputFiles('#file', f); await page.waitForFunction((n) => window.vesper.scene().components.length === n, kept.components.length); s = await scene();
+  const norm = (x) => JSON.stringify(x, (k2, v) => v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([kk, vv]) => !(kk === 'overrides' && !vv.length)).sort()) : v);
+  check(norm([s.components, s.wires]) === norm([kept.components, kept.wires]), '16 export then import restores the same scene');
+  const junk = path.join(os.tmpdir(), 'vw-bad.json'); fs.writeFileSync(junk, '{"components":[],"wires":[{"id":"a"}]}'); await page.setInputFiles('#file', junk); await page.waitForSelector('#dlg[open]'); check(/not in the file/.test(await page.textContent('#dlg')), '16 a bad file is refused with the reason'); await page.click('#dlg button');
+  const b = fs.readFileSync(await save('png')); check(b.toString('latin1', 1, 4) === 'PNG' && b.toString('latin1', 37, 41) === 'pHYs' && b.readUInt32BE(41) >= 8000, 'PNG carries its scale', b.readUInt32BE(41));
+  check(await page.evaluate(async (d64) => { const i = new Image(); i.src = 'data:image/png;base64,' + d64; await i.decode(); return i.width > 1000; }, b.toString('base64')), 'the PNG decodes (its scale block is well formed)');
+  const sv = fs.readFileSync(await save('svg'), 'utf8'), m = sv.match(/width="([\d.]+)mm" height="([\d.]+)mm" viewBox="\S+ \S+ ([\d.]+) ([\d.]+)"/); check(m && m[1] === m[3] && m[2] === m[4], 'SVG is 1 unit = 1 mm', m && m.slice(1));
+  check(/- \[x\] .*Center IR receiver OUT/.test(fs.readFileSync(await save('md'), 'utf8')) && fs.readFileSync(await save('csv'), 'utf8').split('\r\n').length === kept.wires.length + 1, 'checklist exports as Markdown and CSV');
+  // moving a whole plug
+  await reset(); await pickWire('pan_sig'); await page.click('[data-tab=inspect]'); await page.selectOption('[data-act-change=plug]', 'P0'); s = await scene(); check(['sig', 'vcc', 'gnd'].every((r) => s.wires.find((x) => x.id === 'pan_' + r).toPinId === 'p0_' + r) && /mapped to P2/.test(await pop()), 'a 3-wire plug moves as one, and is checked', await pop());
+  check(logs.length === 0, '19 no console messages or page errors', logs); await close();
+
+  // 18 phone, touch
+  const ph = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const pg = ph.page; await pg.waitForFunction(() => window.vesper);
+  for (const tab of ['check', 'warn', 'parts', 'inspect']) { await pg.tap(`[data-tab=${tab}]`); const wd = await pg.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('panel').scrollWidth - document.getElementById('panel').clientWidth]); check(wd[0] <= 390 && wd[1] <= 0, `18 phone: no sideways overflow on ${tab}`, wd); }
+  const tapAt = async (c3, p3) => { const z = await pg.evaluate(([a, b2]) => window.vesper.screenOf(a, b2), [c3, p3]); await pg.touchscreen.tap(z.x, z.y); };
+  await pg.tap('[data-tab=check]'); await pg.tap('[data-act=wire][data-id=irL_out]'); for (let i = 0; i < 1; i++) await pg.tap('#zin');
+  const n = () => pg.evaluate(() => window.vesper.scene().wires.find((x) => x.id === 'irL_out').toPinId);
+  await tapAt('hat', 'd4_sig'); await tapAt('hat', 'p3_sig'); check(await n() === 'p3_sig' && await pg.isVisible('#pop'), '18 phone: tap the wire end, tap a pin, and the warning opens', await n()); if (process.env.SHOTS) await pg.screenshot({ path: path.join(process.env.SHOTS, '06-phone.png') });
+  const inside = await pg.evaluate(() => { const a = document.getElementById('pop').getBoundingClientRect(), b2 = document.getElementById('stage').getBoundingClientRect(); return a.left >= 0 && a.right <= innerWidth && a.top >= b2.top - 1 && a.bottom <= b2.bottom + 1; }); check(inside, '18 phone: the warning fits the canvas');
+  await pg.tap('[data-pop=fix]'); check(await n() === 'd4_sig', '18 phone: Fix it works');
+  await pg.tap('#fit'); const cdp = await ph.context.newCDPSession(pg), z0 = await pg.evaluate(() => window.vesper.view().k), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  await touch('touchStart', [[150, 300], [220, 300]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[150 - i * 10, 300], [220 + i * 10, 300]]); await touch('touchEnd', []); check((await pg.evaluate(() => window.vesper.view().k)) > z0 * 1.8, '18 phone: pinch zooms');
+  await pg.tap('#fit'); const g = await pg.evaluate(() => window.vesper.screenOf('irC', 'vcc')), y0 = await pg.evaluate(() => window.vesper.scene().components.find((x) => x.id === 'irC').yMm); await touch('touchStart', [[g.x, g.y + 17]]); for (let i = 1; i <= 6; i++) await touch('touchMove', [[g.x, g.y + 17 + i * 4]]); await touch('touchEnd', []); check(await pg.evaluate(() => window.vesper.scene().components.find((x) => x.id === 'irC').yMm) > y0 + 5, '18 phone: a part drags by touch');
+  check(ph.logs.length === 0, '19 phone: no console messages', ph.logs); await ph.close();
+
+  // two devices sharing the account copy (a stand-in for claude.ai's storage)
+  const cl = await open(); const fake = () => { let v = JSON.parse(localStorage.getItem('fake-db') || 'null'); const subs = []; const snap = () => ({ exists: !!v, data: () => v, metadata: { fromCache: false } }); window.fakeWrite = (d2) => { v = d2; localStorage.setItem('fake-db', JSON.stringify(v)); subs.forEach((f2) => f2(snap())); }; window.claude = { use: async (x) => x === 'db' ? { doc: () => ({ onSnapshot(f2) { subs.push(f2); setTimeout(() => f2(snap()), 20); }, set: async (d2) => window.fakeWrite(d2) }) } : null }; };
+  await cl.context.addInitScript(fake); await cl.page.reload(); await cl.page.waitForTimeout(300); const db = () => cl.page.evaluate(() => JSON.parse(localStorage.getItem('fake-db') || 'null'));
+  check(await db() === null, 'account copy: opening the page writes nothing'); await cl.page.check('[data-check=mL1]'); await cl.page.waitForTimeout(1300); const stored = await db(); check(stored && JSON.parse(stored.json).wires.find((x) => x.id === 'mL1').checked, 'account copy: an edit is stored');
+  const other = JSON.parse(stored.json); other.wires.find((x) => x.id === 'mR1').checked = true; await cl.page.evaluate((x) => window.fakeWrite(x), { json: JSON.stringify(other), rev: 'other' }); check(await cl.page.isChecked('[data-check=mR1]'), 'account copy: an edit from another device appears');
+  await cl.page.check('[data-check=mL2]'); other.wires.find((x) => x.id === 'mR2').checked = true; await cl.page.evaluate((x) => window.fakeWrite(x), { json: JSON.stringify(other), rev: 'other2' }); check(await cl.page.isVisible('#dlg'), 'account copy: clashing edits ask which to keep'); await cl.page.click('#dlg button[value=theirs]'); await cl.page.waitForTimeout(100); check(await cl.page.isChecked('[data-check=mR2]') && !(await cl.page.isChecked('[data-check=mL2]')), 'account copy: the chosen version is used'); await cl.close();
+}
+
+(async () => {
+  try { rules(); await ui(); } catch (e) { console.log('FAIL crashed: ' + e.stack); failures.push('crash'); }
+  console.log(failures.length ? `\n${failures.length} failed` : '\nall passed'); process.exit(failures.length ? 1 : 0);
+})();

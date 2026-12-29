@@ -66,6 +66,9 @@ jobs:
       - run: node progress.smoke.js
         env:
           PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
+      - run: node wiring.smoke.js
+        env:
+          PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide
       - run: node pages.smoke.js
         env:
           PYODIDE_DIR: ${{ github.workspace }}/tests/e2e/node_modules/pyodide

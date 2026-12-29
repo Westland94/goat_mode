@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vesper wiring workbench</title>
+<meta name="claude:search" content="A to-scale wiring workbench for the Vesper robot and its charging dock. Drag parts and wires on a millimetre grid, see the real ports on the Raspberry Pi and Fusion HAT+, get warned about wrong connections, and tick off a wiring checklist while building.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 4h5c4 0 1 8 5 8h2' fill='none' stroke='%23d62a22' stroke-width='2.5'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="wiring.css">
+</head>
+<body>
+<header id="bar">
+  <h1>Vesper wiring</h1>
+  <div class="tools" role="toolbar" aria-label="Workbench tools">
+    <div class="seg" role="group" aria-label="Tool">
+      <button data-tool="select" title="Move parts, drag wires (V)">Move</button>
+      <button data-tool="wire" title="Tap a pin, then another pin (W)">Wire</button>
+      <button data-tool="measure" title="Tap two points (M)">Measure</button>
+    </div>
+    <button id="undo" title="Undo (Ctrl+Z)">Undo</button>
+    <button id="redo" title="Redo (Ctrl+Shift+Z)">Redo</button>
+    <button data-menu="add">Add part</button>
+    <button data-menu="layers">Layers</button>
+    <button data-menu="file">File</button>
+    <claude-people></claude-people><claude-comment></claude-comment><claude-share></claude-share>
+  </div>
+  <output id="saved" aria-live="polite"></output>
+</header>
+<main>
+  <section id="stage" aria-label="Wiring canvas">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="scale" aria-hidden="true"><i></i><span></span></div>
+    <div id="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="fit" title="Show everything (0)">Fit</button></div>
+    <div id="hint" role="status"></div>
+    <div id="tip" hidden></div>
+    <div id="pop" role="alertdialog" aria-labelledby="pop-title" hidden></div>
+  </section>
+  <aside id="side" aria-label="Details">
+    <nav role="tablist">
+      <button role="tab" data-tab="inspect">Details</button>
+      <button role="tab" data-tab="check">Checklist</button>
+      <button role="tab" data-tab="warn">Warnings <b id="nwarn"></b></button>
+      <button role="tab" data-tab="parts">Sizes</button>
+    </nav>
+    <div id="panel" role="tabpanel" tabindex="-1"></div>
+  </aside>
+</main>
+<div id="menu" hidden></div>
+<dialog id="dlg"></dialog>
+<input type="file" id="file" accept=".json,application/json" hidden>
+<script src="parts.js"></script>
+<script src="model.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

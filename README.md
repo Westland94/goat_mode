@@ -24,6 +24,7 @@ This repo is edited directly. Any sync of `app/` from another repo is not part o
 
 | Path | What it is |
 |---|---|
+| `wiring/` | A separate app that shares this site: the Vesper robot wiring workbench. Plain scripts, no Pyodide. See `wiring/README.md` |
 | `shim/goat-shim.mjs` | `window.goatShim`: routes the app's `/api/*` calls to the worker. Owns the per-call clock (2 s per trace the call may run: a backstop, see below), the progress store and the date pin |
 | `worker/goat-worker.mjs`, `worker/routes.py` | The Web Worker: boots Pyodide, writes `py/` and `problems/` into `/app`, and answers the routes |
 | `py/` | `engine.py` (problems, judging, checkpoints, scheduling), `tracer.py` (the line tracer), `stage_emitter.py`, `stage_check.py` |
