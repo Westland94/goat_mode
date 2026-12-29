@@ -92,6 +92,16 @@ async function ui() {
   check(c2.rotationDeg === 90 && near(e[0], q.x) && near(e[1], q.y) && !near(q.x, worldPin(c1, 'out').x, 1), '7 after a 90 degree turn the wire still ends on OUT', [c2.rotationDeg, e, q]);
   await page.click('[data-act=flip]'); const cf = await C('irR'); e = await endOf('irR_out'); q = worldPin(cf, 'out'); check(cf.flipped && near(e[0], q.x) && near(e[1], q.y), '7 the back view mirrors the pins and wires follow'); await shot('02-flipped');
   await page.click('#undo'); await page.click('#undo'); check((await C('irR')).rotationDeg === 0, 'undo steps back through the edits');
+  // 15 degree steps: buttons, keys, drag handle, typed angles, and the locked stack
+  const deg = async (id) => (await C(id)).rotationDeg, follows = async () => { const a = await endOf('irR_out'), b = worldPin(await C('irR'), 'out'); return near(a[0], b.x) && near(a[1], b.y); };
+  await page.click('[data-act=step][data-d="1"]'); await page.click('[data-act=step][data-d="1"]'); check(await deg('irR') === 30 && await follows(), 'two 15 degree clicks give 30, wires follow', await deg('irR'));
+  await page.fill('[data-f=rotationDeg]', '37'); await page.press('[data-f=rotationDeg]', 'Tab'); await page.click('[data-act=step][data-d="1"]'); check(await deg('irR') === 45, 'from a typed 37, a step lands on 45', await deg('irR'));
+  await page.evaluate(() => document.activeElement.blur()); await page.keyboard.press('['); await page.keyboard.press('['); await page.keyboard.press('['); await page.keyboard.press('['); check(await deg('irR') === 345, 'the [ key steps back past zero', await deg('irR')); await page.keyboard.press(']');
+  const grip = await page.evaluate(() => { const r = document.querySelector('[data-h=rot]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; }), cR = await C('irR'), vw = await page.evaluate(() => { const v = window.vesper.view(), r = document.getElementById('stage').getBoundingClientRect(); return { ...v, l: r.left, t: r.top }; });
+  const mid = { x: (cR.xMm + cR.widthMm / 2) * vw.k + vw.x + vw.l, y: (cR.yMm + cR.heightMm / 2) * vw.k + vw.y + vw.t }, rad = mid.y - grip.y, an = 52 * Math.PI / 180;
+  await drag(grip, { x: mid.x + Math.sin(an) * rad, y: mid.y - Math.cos(an) * rad }); check(await deg('irR') === 45 && await follows(), 'dragging the handle 52 degrees snaps to 45', await deg('irR')); await shot('07-rotate');
+  await page.click('#undo'); check(await deg('irR') === 0, 'one undo reverts the whole handle drag', await deg('irR'));
+  await pickPart('hat'); check(!(await page.$('[data-h=rot]')), 'a locked board has no turn handle'); for (let i = 0; i < 24; i++) await page.click('[data-act=step][data-d="1"]'); { const a = await C('pi'), b = await C('hat'); check(a.rotationDeg === 0 && b.rotationDeg === 0 && near(a.xMm, b.xMm, 0.001) && near(a.yMm, b.yMm, 0.001), 'a full circle of 15 degree steps keeps the HAT aligned on the Pi', [a.xMm, b.xMm]); }
   // 8 pin to pin
   await pickPart('hat'); const n0 = (await scene()).wires.length; await drag(await at('hat', 'd17_sig'), await at('hat', 'i2c_2')); let s = await scene();
   check(s.wires.length === n0 + 1 && [s.wires[n0].fromPinId, s.wires[n0].toPinId].sort().join() === 'd17_sig,i2c_2', '8 dragging pin to pin adds a wire', s.wires.length); await page.click('#undo');

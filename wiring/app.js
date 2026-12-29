@@ -189,6 +189,13 @@
         [['from', r.a], ['to', r.b]].forEach(([e, p]) => { s += ring(p) + `<g data-h="end:${e}" style="cursor:grab"><circle cx="${p.x}" cy="${p.y}" r="${15 / k}" fill="transparent"/><circle cx="${p.x}" cy="${p.y}" r="${6 / k}" fill="#0a5fe0" fill-opacity=".55" stroke="#fff" stroke-width="${2 / k}"/></g>`; });
       }
     }
+    if (sel && sel.kind === 'part') {
+      const c = comp(sel.id);
+      if (c && shown(c) && !c.locked) {
+        const top = (EXT[c.type] || [0, 0])[1], a = M.toWorld(c, c.widthMm / 2, top), b = M.toWorld(c, c.widthMm / 2, top - 46 / k);
+        s += `<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="#0a5fe0" stroke-width="${1.5 / k}" pointer-events="none"/><g data-h="rot" style="cursor:grab"><circle cx="${b.x}" cy="${b.y}" r="${20 / k}" fill="transparent"/><circle cx="${b.x}" cy="${b.y}" r="${9 / k}" fill="#0a5fe0" stroke="#fff" stroke-width="${2 / k}"/><path transform="translate(${b.x} ${b.y}) scale(${1 / k})" d="M3.5 -2.6A4.4 4.4 0 1 0 4.2 1.4M4.6 -5V-1.6H1.2" fill="none" stroke="#fff" stroke-width="1.5"/></g>`;
+      }
+    }
     if (pinSel) { const c = comp(pinSel.c), p = c && c.pins.find((x) => x.id === pinSel.p); if (p) s += ring(M.pinWorld(c, p)); }
     if (pending) { const p = pending.at; s += ring(p, '#c81e14', Math.max(2.6, 11 / k)); }
     if (drag && drag.ghost) { s += `<path d="M${drag.anchor.x} ${drag.anchor.y}L${drag.pt.x} ${drag.pt.y}" stroke="#0a5fe0" stroke-width="${3 / k}" stroke-dasharray="${7 / k} ${5 / k}" pointer-events="none"/>`; if (drag.target) s += ring(drag.target.at, '#1b7a3d', Math.max(2.4, 12 / k)); }
@@ -281,7 +288,8 @@
     else if (is) drag = { ...base, kind: 'issue', key: is.dataset.issue, v: { ...view } };
     else if (h) {
       const [k, i] = h.dataset.h.split(':'), w = wire(sel.id);
-      if (k === 'end') { const r = M.route(scene, w); drag = { ...base, kind: 'end', end: i, wire: w.id, anchor: i === 'from' ? r.b : r.a, own: i === 'from' ? r.a : r.b, ghost: false }; }
+      if (k === 'rot') { const c = comp(sel.id), q = M.toWorld(c, c.widthMm / 2, c.heightMm / 2); drag = { ...base, kind: 'rot', id: c.id, before: snapshot(), centre: q, a0: Math.atan2(p.y - q.y, p.x - q.x), deg0: c.rotationDeg, group: stackOf(c).map((o) => ({ o, x: o.xMm, y: o.yMm, r: o.rotationDeg })) }; }
+      else if (k === 'end') { const r = M.route(scene, w); drag = { ...base, kind: 'end', end: i, wire: w.id, anchor: i === 'from' ? r.b : r.a, own: i === 'from' ? r.a : r.b, ghost: false }; }
       else drag = { ...base, kind: k, i: +i, wire: w.id, before: snapshot() };
     }
     else if (near) drag = { ...base, kind: 'new', from: near, anchor: near.at, ghost: false };
@@ -300,6 +308,11 @@
     drag.pt = p; const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
     if (['pan', 'measure', 'place', 'issue', 'wire'].includes(drag.kind)) { view.x = drag.v.x + p.px - drag.start.px; view.y = drag.v.y + p.py - drag.start.py; }
     else if (drag.kind === 'part') { const sn = (v) => layers.snap ? Math.round(v) : Math.round(v * 100) / 100, a = drag.group[0], mx = sn(a.x + dx) - a.x, my = sn(a.y + dy) - a.y; drag.group.forEach((g) => { g.o.xMm = Math.round((g.x + mx) * 100) / 100; g.o.yMm = Math.round((g.y + my) * 100) / 100; }); }
+    else if (drag.kind === 'rot') {   // always worked out from the start of the drag, so nothing accumulates
+      const deg = (Math.atan2(p.y - drag.centre.y, p.x - drag.centre.x) - drag.a0) * 180 / Math.PI;
+      drag.group.forEach((g) => { g.o.xMm = g.x; g.o.yMm = g.y; g.o.rotationDeg = g.r; });
+      turn(comp(drag.id), Math.round((drag.deg0 + deg) / STEP) * STEP - drag.deg0); tip(comp(drag.id).rotationDeg + '°', p);
+    }
     else if (drag.kind === 'new' || drag.kind === 'end') { drag.ghost = true; drag.target = nearPin(p, drag.touch ? 26 : 14, 1.8, drag.kind === 'new' ? drag.from : null); tip(drag.target ? '→ ' + pinText(drag.target) : 'Drop on a pin', p); }
     else { const w = wire(drag.wire); if (drag.kind === 'mid') { w.bendPointsMm = w.bendPointsMm || []; w.bendPointsMm.splice(drag.i, 0, { xMm: p.x, yMm: p.y }); drag.kind = 'bend'; } w.bendPointsMm[drag.i] = { xMm: Math.round(p.x * 10) / 10, yMm: Math.round(p.y * 10) / 10 }; }
     soon();
@@ -376,7 +389,7 @@
     d.innerHTML = h + mine.map(issueHtml).join('');
   }
   function inspectHtml() {
-    if (!sel) return `<h2>Nothing selected</h2><p>Click a part or a wire to see its pins, size and notes.</p><p class="muted">Drag from one pin to another to add a wire. Select a wire, then drag its round ends to another pin, or its middle dots to bend it.</p><p class="muted">Dashes along a wire mean it is not verified. A dashed outline means the part's size has not been measured.</p>`;
+    if (!sel) return `<h2>Nothing selected</h2><p>Click a part or a wire to see its pins, size and notes.</p><p class="muted">Drag from one pin to another to add a wire. Select a wire, then drag its round ends to another pin, or its middle dots to bend it.</p><p class="muted">Select a part and drag its round handle to turn it in 15° steps. Keys: [ and ] turn 15°, R turns 90°.</p><p class="muted">Dashes along a wire mean it is not verified. A dashed outline means the part's size has not been measured.</p>`;
     return sel.kind === 'wire' ? wireHtml(wire(sel.id)) : partHtml(comp(sel.id));
   }
   function wireHtml(w) {
@@ -408,7 +421,7 @@
       + (c.type === 'hx53' ? `<h3>Is it really an HX-53?</h3><p class="small muted">Tick anything you can see on the module.</p>${chk('Blue potentiometer', 'looksLike.pot', c.looksLike?.pot)}${chk('Black receiver beside the clear LED', 'looksLike.rx', c.looksLike?.rx)}${chk('A pin printed OUT', 'looksLike.out', c.looksLike?.out)}` : '')
       + `<h3>Size</h3><div class="g2">${inp('Width (mm)', 'widthMm', c.widthMm, 'type="number" min="1" step="0.1"')}${inp('Height (mm)', 'heightMm', c.heightMm, 'type="number" min="1" step="0.1"')}</div>${sl('Where the size comes from', 'dimensionProvenance', M.PROVS.map((p) => [p, PROV[p]]), c.dimensionProvenance)}`
       + `<p class="small muted">${esc(t.dimNote)}</p>${t.measure ? `<p class="small"><b>To measure:</b> ${esc(t.measure)}</p>` : ''}${srcs(t)}`
-      + `<h3>Placement</h3><div class="g3">${inp('X (mm)', 'xMm', c.xMm, 'type="number" step="1"')}${inp('Y (mm)', 'yMm', c.yMm, 'type="number" step="1"')}${inp('Angle (°)', 'rotationDeg', c.rotationDeg, 'type="number" step="15"')}</div><div class="row"><button data-act="rot" data-d="-90">Turn left</button><button data-act="rot" data-d="90">Turn right</button>${t.flip ? `<button data-act="flip">${c.flipped ? 'Show front' : 'Show back'}</button>` : ''}</div>`
+      + `<h3>Placement</h3><div class="g3">${inp('X (mm)', 'xMm', Math.round(c.xMm * 100) / 100, 'type="number" step="1"')}${inp('Y (mm)', 'yMm', Math.round(c.yMm * 100) / 100, 'type="number" step="1"')}${inp('Angle (°)', 'rotationDeg', c.rotationDeg, 'type="number" step="15"')}</div><div class="row"><button data-act="step" data-d="-1" aria-label="Turn left 15 degrees">↺ 15°</button><button data-act="step" data-d="1" aria-label="Turn right 15 degrees">↻ 15°</button><button data-act="rot" data-d="-90" aria-label="Turn left 90 degrees">↺ 90°</button><button data-act="rot" data-d="90" aria-label="Turn right 90 degrees">↻ 90°</button>${t.flip ? `<button data-act="flip">${c.flipped ? 'Show front' : 'Show back'}</button>` : ''}</div>`
       + chk('Locked in place', 'locked', c.locked) + (c.type === 'fusion_hat' ? chk('Stacked on the Pi (move together)', 'stacked', c.stackedOn) : '')
       + (c.type === 'pi3b' ? sl('Edge facing the front of the robot', 'frontEdge', [['unknown', 'not confirmed'], ['top', 'GPIO header edge'], ['right', 'USB / Ethernet edge'], ['bottom', 'HDMI / power edge'], ['left', 'SD card / display edge']], c.frontEdge || 'unknown') : '')
       + `<h3>Pins</h3>${list || '<p class="muted">No pins yet.</p>'}<div class="row" style="margin-top:8px"><button data-act="addpin">Add pin</button></div>`
@@ -451,9 +464,12 @@
     if (path === 'type') return retype(o, v);
     o[path] = v; if (path === 'status' && o === wire(sel.id) && v === 'verified') o.checked = o.checked; return true;
   }
+  const STEP = 15;
+  // The next multiple of 15 in that direction, so an odd typed angle lines up again.
+  const stepTurn = (c, dir) => turn(c, (dir > 0 ? Math.floor(c.rotationDeg / STEP) + 1 : Math.ceil(c.rotationDeg / STEP) - 1) * STEP - c.rotationDeg);
   function turn(c, deg) {   // a stack turns as one, round the lower board's centre
     const g = stackOf(c), base = g.find((o) => !o.stackedOn) || c, cx = base.xMm + base.widthMm / 2, cy = base.yMm + base.heightMm / 2;
-    g.forEach((o) => { const [x, y] = M.rot(o.xMm + o.widthMm / 2 - cx, o.yMm + o.heightMm / 2 - cy, deg); o.xMm = Math.round((cx + x - o.widthMm / 2) * 100) / 100; o.yMm = Math.round((cy + y - o.heightMm / 2) * 100) / 100; o.rotationDeg = ((o.rotationDeg + deg) % 360 + 360) % 360; });
+    g.forEach((o) => { const [x, y] = M.rot(o.xMm + o.widthMm / 2 - cx, o.yMm + o.heightMm / 2 - cy, deg); o.xMm = Math.round((cx + x - o.widthMm / 2) * 1e6) / 1e6; o.yMm = Math.round((cy + y - o.heightMm / 2) * 1e6) / 1e6; o.rotationDeg = ((o.rotationDeg + deg) % 360 + 360) % 360; });
   }
   function retype(c, type) {
     const n = V.make(type), old = c.pins, custom = V.PARTS[c.type] && c.name !== V.PARTS[c.type].name;
@@ -486,6 +502,7 @@
     else if (a === 'straight') commit(() => { wire(sel.id).bendPointsMm = []; });
     else if (a === 'del') remove();
     else if (a === 'rot') commit(() => turn(comp(sel.id), +b.dataset.d));
+    else if (a === 'step') commit(() => stepTurn(comp(sel.id), +b.dataset.d));
     else if (a === 'flip') commit(() => { const c = comp(sel.id); c.flipped = !c.flipped; });
     else if (a === 'dup') duplicate();
     else if (a === 'pin') { pinSel = pinSel && pinSel.p === b.dataset.pin ? null : { c: sel.id, p: b.dataset.pin }; panel(); paint.over(); }
@@ -590,8 +607,8 @@
     else if (k === '0') fit(); else if (k === '+' || k === '=') $('zin').click(); else if (k === '-') $('zout').click();
     else if ((k === 'delete' || k === 'backspace') && sel) { e.preventDefault(); remove(); }
     else if (sel && sel.kind === 'part') { const c = comp(sel.id), d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
-      if ((d || k === 'r') && c.locked) return say('That board is locked in place. Unlock it in its details to move it.');
-      if (k === 'r') commit(() => turn(c, e.shiftKey ? -90 : 90)); else if (d && !e.target.closest('#side')) { e.preventDefault(); commit(() => stackOf(c).forEach((o) => { o.xMm += d[0]; o.yMm += d[1]; })); } }
+      if ((d || /^[r[\]]$/.test(k)) && c.locked) return say('That board is locked in place. Unlock it in its details to move it.');
+      if (k === 'r') commit(() => turn(c, e.shiftKey ? -90 : 90)); else if (k === '[' || k === ']') commit(() => stepTurn(c, k === ']' ? 1 : -1)); else if (d && !e.target.closest('#side')) { e.preventDefault(); commit(() => stackOf(c).forEach((o) => { o.xMm += d[0]; o.yMm += d[1]; })); } }
   });
   addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
   let size = null;
