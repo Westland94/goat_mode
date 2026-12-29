@@ -95,13 +95,23 @@
     return x0 === Infinity ? { x: 0, y: 0, w: 100, h: 100 } : { x: x0 - pad, y: y0 - pad, w: x1 - x0 + pad * 2, h: y1 - y0 + pad * 2 };
   }
   const zoneOf = (c) => c.group === 'dock' ? 'dock' : 'robot';
+  // The pane drawn behind an area: its parts plus a margin, with a strip on top for the title.
+  function pane(z, list) { const b = bounds(list, z === 'dock' ? 24 : 14); return { x: b.x, y: b.y - 10, w: b.w, h: b.h + 10, top: b.y }; }
+  const others = (c) => { const g = stackOf(c); return scene.components.filter((o) => zoneOf(o) === zoneOf(c) && !g.includes(o)); };
+  // The pane grows and shrinks with its parts, so centre on the pane the other parts make: that is where its middle ends up.
+  function centre(c, axis) {
+    const rest = others(c); if (!rest.length) return;
+    const g = stackOf(c), p = pane(zoneOf(c), rest), b = g.map(boxOf), x = axis === 'x';
+    const mid = (Math.min(...b.map((q) => x ? q.x0 : q.y0)) + Math.max(...b.map((q) => x ? q.x1 : q.y1))) / 2, d = (x ? p.x + p.w / 2 : p.y + p.h / 2) - mid;
+    g.forEach((o) => { const k = x ? 'xMm' : 'yMm'; o[k] = Math.round((o[k] + d) * 1e6) / 1e6; });
+  }
   function drawZones() {
     return ['robot', 'dock'].map((z) => {
       const list = scene.components.filter((c) => zoneOf(c) === z); if (!list.length || (z === 'dock' && !layers.dock)) return '';
-      const b = bounds(list, z === 'dock' ? 24 : 14);
-      return `<g><rect x="${b.x}" y="${b.y - 10}" width="${b.w}" height="${b.h + 10}" rx="5" fill="${z === 'dock' ? '#dfeaf2' : '#ffffff'}" fill-opacity=".62" stroke="${z === 'dock' ? '#4c7a9b' : '#8f958f'}" stroke-width=".5"/>`
-        + `<text x="${b.x + 5}" y="${b.y}" font-size="7.5" font-weight="700" fill="${z === 'dock' ? '#28516e' : '#3c423e'}">${z === 'dock' ? 'Dock' : 'Robot'}</text>`
-        + (z === 'robot' ? `<text x="${b.x + b.w - 5}" y="${b.y - 0.5}" font-size="5.5" text-anchor="end" fill="#3c423e">front of robot ▲</text>` : '') + '</g>';
+      const b = pane(z, list);
+      return `<g><rect data-pane="${z}" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="5" fill="${z === 'dock' ? '#dfeaf2' : '#ffffff'}" fill-opacity=".62" stroke="${z === 'dock' ? '#4c7a9b' : '#8f958f'}" stroke-width=".5"/>`
+        + `<text x="${b.x + 5}" y="${b.top}" font-size="7.5" font-weight="700" fill="${z === 'dock' ? '#28516e' : '#3c423e'}">${z === 'dock' ? 'Dock' : 'Robot'}</text>`
+        + (z === 'robot' ? `<text x="${b.x + b.w - 5}" y="${b.top - 0.5}" font-size="5.5" text-anchor="end" fill="#3c423e">front of robot ▲</text>` : '') + '</g>';
     }).join('');
   }
   const PINFILL = { sig: '#f5cf00', vcc: '#e02b20', gnd: '#26282a', a: '#d9dcde', b: '#d9dcde', mid: '#9aa1a6', usb: '#8fc3ff' };
@@ -423,6 +433,7 @@
       + `<h3>Size</h3><div class="g2">${inp('Width (mm)', 'widthMm', c.widthMm, 'type="number" min="1" step="0.1"')}${inp('Height (mm)', 'heightMm', c.heightMm, 'type="number" min="1" step="0.1"')}</div>${sl('Where the size comes from', 'dimensionProvenance', M.PROVS.map((p) => [p, PROV[p]]), c.dimensionProvenance)}`
       + `<p class="small muted">${esc(t.dimNote)}</p>${t.measure ? `<p class="small"><b>To measure:</b> ${esc(t.measure)}</p>` : ''}${srcs(t)}`
       + `<h3>Placement</h3><div class="g3">${inp('X (mm)', 'xMm', Math.round(c.xMm * 100) / 100, 'type="number" step="1"')}${inp('Y (mm)', 'yMm', Math.round(c.yMm * 100) / 100, 'type="number" step="1"')}${inp('Angle (°)', 'rotationDeg', c.rotationDeg, 'type="number" step="15"')}</div><div class="row"><button data-act="step" data-d="-1" aria-label="Turn left 15 degrees">↺ 15°</button><button data-act="step" data-d="1" aria-label="Turn right 15 degrees">↻ 15°</button><button data-act="rot" data-d="-90" aria-label="Turn left 90 degrees">↺ 90°</button><button data-act="rot" data-d="90" aria-label="Turn right 90 degrees">↻ 90°</button>${t.flip ? `<button data-act="flip">${c.flipped ? 'Show front' : 'Show back'}</button>` : ''}</div>`
+      + `<p class="small muted" style="margin-top:10px">Center in the ${zoneOf(c) === 'dock' ? 'Dock' : 'Robot'} area</p><div class="row"><button data-act="centre" data-x="x" ${others(c).length ? '' : 'disabled'}>Center horizontally</button><button data-act="centre" data-x="y" ${others(c).length ? '' : 'disabled'}>Center vertically</button></div>`
       + chk('Locked in place', 'locked', c.locked) + (c.type === 'fusion_hat' ? chk('Stacked on the Pi (move together)', 'stacked', c.stackedOn) : '')
       + (c.type === 'pi3b' ? sl('Edge facing the front of the robot', 'frontEdge', [['unknown', 'not confirmed'], ['top', 'GPIO header edge'], ['right', 'USB / Ethernet edge'], ['bottom', 'HDMI / power edge'], ['left', 'SD card / display edge']], c.frontEdge || 'unknown') : '')
       + `<h3>Pins</h3>${list || '<p class="muted">No pins yet.</p>'}<div class="row" style="margin-top:8px"><button data-act="addpin">Add pin</button></div>`
@@ -504,6 +515,7 @@
     else if (a === 'del') remove();
     else if (a === 'rot') commit(() => turn(comp(sel.id), +b.dataset.d));
     else if (a === 'step') commit(() => stepTurn(comp(sel.id), +b.dataset.d));
+    else if (a === 'centre') commit(() => centre(comp(sel.id), b.dataset.x));
     else if (a === 'flip') commit(() => { const c = comp(sel.id); c.flipped = !c.flipped; });
     else if (a === 'dup') duplicate();
     else if (a === 'pin') { pinSel = pinSel && pinSel.p === b.dataset.pin ? null : { c: sel.id, p: b.dataset.pin }; panel(); paint.over(); }
