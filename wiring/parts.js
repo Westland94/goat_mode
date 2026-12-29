@@ -267,8 +267,8 @@
       make('tt_motor_right', { id: 'motR', name: 'Right wheel motor', xMm: 256, yMm: 112, position: 'right', notes: 'Physical port M0 verified.' }),
       make('servo', { id: 'pan', name: 'Gimbal pan servo', xMm: 222, yMm: 36, position: 'pan', notes: 'Was on P2. Replugged since, so check it.' }),
       make('servo', { id: 'tilt', name: 'Gimbal tilt servo', xMm: 222, yMm: 72, position: 'tilt', notes: 'Was on P1. Replugged since, so check it.' }),
-      make('pi3b', { id: 'pi', xMm: 112, yMm: 124, locked: true, frontEdge: 'unknown' }),
-      make('fusion_hat', { id: 'hat', name: 'Fusion HAT+', xMm: 112, yMm: 124, locked: true, stackedOn: 'pi' }),
+      make('pi3b', { id: 'pi', xMm: 112, yMm: 124, frontEdge: 'unknown' }),
+      make('fusion_hat', { id: 'hat', name: 'Fusion HAT+', xMm: 112, yMm: 124, stackedOn: 'pi' }),
       make('ir_receiver', { id: 'irL', name: 'Left IR receiver', xMm: 82, yMm: 252, position: 'left', notes: 'Detects the dock beacon.' }),
       make('ir_receiver', { id: 'irC', name: 'Center IR receiver', xMm: 146, yMm: 252, position: 'center' }),
       make('ir_receiver', { id: 'irR', name: 'Right IR receiver', xMm: 210, yMm: 252, position: 'right' }),
@@ -293,7 +293,7 @@
       w(`${c}_${p}`, c, p, 'hat', `${port}_${p}`, `${l} servo ${n2}`, col, 'unverified', 'Unverified after replug.', c, [[216 - k * 6 - i * 1.9, 98 + k * 4], [210 - k * 5 - i * 1.5, 156 + k * 3.5 - i * 0.6]], { cableType: 'Servo 3-pin' })));
     [['dat', 'io14', 'Beacon DAT', '#e8b800'], ['vcc', '5vin_l21', 'Beacon VCC', '#d62a22'], ['gnd', 'gnd_l22', 'Beacon GND', '#222222']].forEach(([p, e, l, col], i) =>
       w('hx_' + p, 'hx', p, 'esp', e, l, col, 'unverified', 'The left receiver detected the beacon, so this has worked. Confirm against the board.', 'hx', [[360 - i * 2.4, 118 + i * 2.5]]));
-    return { app: 'vesper-wiring', schema: 1, units: 'mm', components, wires, savedAt: 0 };
+    return { app: 'vesper-wiring', schema: 2, units: 'mm', components, wires, savedAt: 0 };
   }
 
   const api = { PARTS, make, defaultScene, uid, drawBox };

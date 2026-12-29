@@ -304,7 +304,7 @@
     if (pinch && pointers.size >= 2) { const [a, b] = [...pointers.values()], d = Math.hypot(a.px - b.px, a.py - b.py), cx = (a.px + b.px) / 2, cy = (a.py + b.py) / 2; view.x += cx - pinch.cx; view.y += cy - pinch.cy; zoomAt(cx, cy, d / (pinch.d || 1)); pinch = { d, cx, cy }; return; }
     if (!drag) return;
     if (!drag.moved && Math.hypot(p.px - drag.start.px, p.py - drag.start.py) < (drag.touch ? 8 : 4)) return;
-    if (!drag.moved) { drag.moved = true; svg.classList.add('dragging'); if (drag.kind === 'part' && drag.locked) { drag.kind = 'pan'; say('That board is locked in place. Unlock it in its details to move it.'); } }
+    if (!drag.moved) { drag.moved = true; svg.classList.add('dragging'); if (drag.kind === 'part' && drag.locked) { drag.kind = 'pan'; say('This is locked in place. Untick "Locked in place" in its details to move it.'); } }
     drag.pt = p; const dx = p.x - drag.start.x, dy = p.y - drag.start.y;
     if (['pan', 'measure', 'place', 'issue', 'wire'].includes(drag.kind)) { view.x = drag.v.x + p.px - drag.start.px; view.y = drag.v.y + p.py - drag.start.py; }
     else if (drag.kind === 'part') { const sn = (v) => layers.snap ? Math.round(v) : Math.round(v * 100) / 100, a = drag.group[0], mx = sn(a.x + dx) - a.x, my = sn(a.y + dy) - a.y; drag.group.forEach((g) => { g.o.xMm = Math.round((g.x + mx) * 100) / 100; g.o.yMm = Math.round((g.y + my) * 100) / 100; }); }
@@ -415,6 +415,7 @@
     const pinRow = (p) => { const w = used.get(p.id), on = pinSel && pinSel.p === p.id; return `<button class="pin" data-act="pin" data-pin="${esc(p.id)}" aria-pressed="${!!on}"><b>${esc(p.label)}</b> <span class="muted small">${esc(p.kind.replace('_', '/'))}, ${esc(p.direction.replace('_', ' '))}, ${esc(p.voltage || 'unknown')}${p.unverified ? ', <span class="st unverified">unverified</span>' : ''}</span>${w ? `<br><span class="small">${esc(w.label)}</span>` : ''}</button>${on ? pinForm(p) : ''}`; };
     const list = [...ports].map(([k, ps]) => ports.size === 1 || ps.length === 1 ? ps.map(pinRow).join('') : `<details ${ps.some((p) => pinSel && pinSel.p === p.id) ? 'open' : ''}><summary>${esc(k)} <span class="muted small">${ps.length} pins${ps.some((p) => used.has(p.id)) ? ', in use' : ''}</span></summary>${ps.map(pinRow).join('')}</details>`).join('');
     return `<h2>${esc(c.name)}</h2><p>${un ? `<span class="st unverified">Size not measured.</span> Drawn as ${f1(c.widthMm)} × ${f1(c.heightMm)} mm.` : `<b>${f1(c.widthMm)} × ${f1(c.heightMm)} mm</b>, ${PROV[c.dimensionProvenance]}`}</p><div id="derived"></div>`
+      + (stackOf(c).length > 1 ? `<p class="muted">Moves and turns as one with ${esc(stackOf(c).filter((o) => o !== c).map((o) => o.name).join(', '))}.</p>` : '')
       + inp('Name', 'name', c.name)
       + `<div class="g2">${sl('Status', 'status', M.STATUSES, c.status)}${sl('Role on the robot', 'position', [['', 'none'], 'left', 'center', 'right', 'pan', 'tilt', 'dock'], c.position)}</div>`
       + `<label class="f">Notes<textarea data-f="notes">${esc(c.notes)}</textarea></label>`
@@ -607,7 +608,7 @@
     else if (k === '0') fit(); else if (k === '+' || k === '=') $('zin').click(); else if (k === '-') $('zout').click();
     else if ((k === 'delete' || k === 'backspace') && sel) { e.preventDefault(); remove(); }
     else if (sel && sel.kind === 'part') { const c = comp(sel.id), d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
-      if ((d || /^[r[\]]$/.test(k)) && c.locked) return say('That board is locked in place. Unlock it in its details to move it.');
+      if ((d || /^[r[\]]$/.test(k)) && c.locked) return say('This is locked in place. Untick "Locked in place" in its details to move it.');
       if (k === 'r') commit(() => turn(c, e.shiftKey ? -90 : 90)); else if (k === '[' || k === ']') commit(() => stepTurn(c, k === ']' ? 1 : -1)); else if (d && !e.target.closest('#side')) { e.preventDefault(); commit(() => stackOf(c).forEach((o) => { o.xMm += d[0]; o.yMm += d[1]; })); } }
   });
   addEventListener('pagehide', () => { if (saveTimer) saveNow(); });

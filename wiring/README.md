@@ -31,7 +31,7 @@ Typing a measured size into a part marks it "measured by you".
 
 The scene saves to `localStorage` (`vesper-wiring-scene`) after each edit. When the page runs as a claude.ai artifact it also keeps one copy in the artifact's database, so devices match; if two devices changed it separately, the page asks which to keep. Pan and zoom stay per device.
 
-Scene files carry `schema: 1`. A file from a newer version, or one with broken references, is refused with the reason. One difference from the original type: `override` became a list, `overrides`, because one wire can have several kept warnings. Files with a single `override` still import.
+Scene files carry `schema: 2`. Version 1 files still load; the only change is that the Pi/HAT stack is unlocked, so it can be dragged. A file from a newer version, or one with broken references, is refused with the reason. One difference from the original type: `override` became a list, `overrides`, because one wire can have several kept warnings. Files with a single `override` still import.
 
 This repo is public, so the dock's IP address is left out of the default scene. Add it to the ESP32's notes in the app, or set `window.VESPER_DOCK_IP` before `app.js` loads.
 

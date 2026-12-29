@@ -1,6 +1,6 @@
 // Geometry, wiring rules and scene import/migration. No DOM in here, so node can test it.
 (function (root) {
-  const SCHEMA = 1;
+  const SCHEMA = 2;
   const STATUSES = ['verified', 'unverified', 'suspect', 'planned'];
   const PROVS = ['manufacturer', 'datasheet', 'measured', 'photo_estimated', 'unknown'];
   const DIRS = ['input', 'output', 'bidirectional', 'power_in', 'power_out', 'ground', 'passive'];
@@ -279,6 +279,8 @@
       if (w.override && str(w.override.reason) && str(w.override.ruleId)) w.overrides.push({ ...w.override, on: wireKey(w) });
       delete w.override;
     });
+    // Version 1 scenes shipped with the Pi/HAT stack locked, which stopped it being dragged. Unlock it once.
+    if (!(s.schema >= 2)) s.components.forEach((c) => { const base = s.components.find((b) => b && c && b.id === c.stackedOn); if (base) c.locked = base.locked = false; });
     if (bad.length) throw new Error(bad.slice(0, 6).join('\n') + (bad.length > 6 ? `\n…and ${bad.length - 6} more problems.` : ''));
     return { app: 'vesper-wiring', schema: SCHEMA, units: 'mm', components: s.components, wires: s.wires, layers: s.layers, view: s.view, savedAt: num(s.savedAt) ? s.savedAt : 0 };
   }
