@@ -1,6 +1,7 @@
 // Geometry, wiring rules and scene import/migration. No DOM in here, so node can test it.
 (function (root) {
-  const SCHEMA = 2;
+  const Parts = typeof module !== 'undefined' ? require('./parts.js') : root.VParts;
+  const SCHEMA = 3;
   const STATUSES = ['verified', 'unverified', 'suspect', 'planned'];
   const PROVS = ['manufacturer', 'datasheet', 'measured', 'photo_estimated', 'unknown'];
   const DIRS = ['input', 'output', 'bidirectional', 'power_in', 'power_out', 'ground', 'passive'];
@@ -50,7 +51,36 @@
     for (const s of segs) { let prev = s[0]; for (let i = 1; i <= 24; i++) { const q = at(s, i / 24); length += dist(prev, q); prev = q; } mids.push(at(s, 0.5)); }
     const f = (v) => v.toFixed(2);
     const d = `M${f(pts[0].x)} ${f(pts[0].y)}` + segs.map((s) => `C${f(s[1].x)} ${f(s[1].y)} ${f(s[2].x)} ${f(s[2].y)} ${f(s[3].x)} ${f(s[3].y)}`).join('');
-    return { d, length, straight: dist(pts[0], pts[n - 1]), pts, mids, a: pts[0], b: pts[n - 1], mid: mids[Math.floor(mids.length / 2)] };
+    return { d, segs, length, straight: dist(pts[0], pts[n - 1]), pts, mids, a: pts[0], b: pts[n - 1], mid: mids[Math.floor(mids.length / 2)] };
+  }
+
+  // ------------------------------------------------------------ heights
+  const known = (p) => /^(measured|manufacturer|datasheet)$/.test(p);
+  const baseOf = (scene, c) => c.stackedOn && c.stackedOn !== c.id ? byId(scene, c.stackedOn) : null;
+  // Underside of a part above the floor. A stacked board counts up from the top of the board below it.
+  const floorZ = (scene, c) => { const b = baseOf(scene, c); return c.zMm + (b ? b.zMm + b.thickMm : 0); };
+  const heightKnown = (scene, c) => { const b = baseOf(scene, c); return known(c.zProvenance) && (!b || (known(b.zProvenance) && known(b.thickProvenance))); };
+  // Where a wire meets a connector, above the part's underside. Connector and plug heights are estimates, except the Pi's.
+  function pinZ(c, p) {
+    const t = c.thickMm, k = p.portClass, up = {
+      usb_host: /_up$/.test(p.id) ? 12 : 4, usb_charge_in: 1.6, usb_device: 1.6, usb_power_in: 1.5, motor: 9.8, battery: 3, module: 2.5, i2c: /port/.test(p.portId) ? 1.5 : 16, ws2812: 5,
+    }[k];
+    const body = { motor_lead: 11, usb_plug: 24, battery_plug: 9.5, servo_plug: 4, usb_source: t / 2 }[k];
+    const z = body !== undefined ? body : t + (up !== undefined ? up : p.id === 'eth' ? 7 : p.id === 'hdmi' ? 3 : /header/.test(p.connector || '') ? 16 : 1);
+    return c.flipped ? t - z : z;
+  }
+  const pinWorldZ = (scene, c, p) => floorZ(scene, c) + pinZ(c, p);
+  // The flat route, lifted: height eases from one connector to the other along its length. Level ends give the flat length.
+  function route3d(scene, w) {
+    const r = route(scene, w); if (!r) return null;
+    const a = end(scene, w, 'from'), b = end(scene, w, 'to'), za = pinWorldZ(scene, a.comp, a.pin), zb = pinWorldZ(scene, b.comp, b.pin), pts = [{ ...r.a, s: 0 }];
+    for (const [p, q, u, v] of r.segs) for (let i = 1; i <= 24; i++) {
+      const t = i / 24, m = 1 - t, l = pts[pts.length - 1], f = (k) => m * m * m * p[k] + 3 * m * m * t * q[k] + 3 * m * t * t * u[k] + t * t * t * v[k], n = { x: f('x'), y: f('y') };
+      n.s = l.s + dist(l, n); pts.push(n);
+    }
+    const L = pts[pts.length - 1].s || 1; let length = 0;
+    pts.forEach((p, i) => { const t = p.s / L; p.z = za + (zb - za) * t * t * (3 - 2 * t); if (i) length += Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y, p.z - pts[i - 1].z); });
+    return { pts, length, straight: Math.hypot(r.straight, zb - za), known: heightKnown(scene, a.comp) && heightKnown(scene, b.comp) };
   }
 
   // ------------------------------------------------------------ rules
@@ -176,8 +206,9 @@
         }
       }
       const r = route(scene, w);
-      if (w.lengthMm > 0 && r.straight > w.lengthMm) add('too-short', 'warning', `The pins are ${Math.round(r.straight)} mm apart, but the cable is ${w.lengthMm} mm.`, 'A longer cable, or move the parts closer');
-      else if (w.lengthMm > 0 && r.length > w.lengthMm) add('too-short', 'warning', `The drawn route is ${Math.round(r.length)} mm, but the cable is ${w.lengthMm} mm.`, 'A straighter route or a longer cable');
+      const r3 = route3d(scene, w), len = r3.known ? r3 : r, how = r3.known ? ', height included' : '';   // guessed heights must not raise warnings
+      if (w.lengthMm > 0 && len.straight > w.lengthMm) add('too-short', 'warning', `The pins are ${Math.round(len.straight)} mm apart${how}, but the cable is ${w.lengthMm} mm.`, 'A longer cable, or move the parts closer');
+      else if (w.lengthMm > 0 && len.length > w.lengthMm) add('too-short', 'warning', `The drawn route is ${Math.round(len.length)} mm${how}, but the cable is ${w.lengthMm} mm.`, 'A straighter route or a longer cable');
       for (let i = 1; i < r.pts.length - 1; i++) {
         const u = { x: r.pts[i - 1].x - r.pts[i].x, y: r.pts[i - 1].y - r.pts[i].y }, v = { x: r.pts[i + 1].x - r.pts[i].x, y: r.pts[i + 1].y - r.pts[i].y };
         const cos = (u.x * v.x + u.y * v.y) / ((Math.hypot(u.x, u.y) * Math.hypot(v.x, v.y)) || 1);
@@ -208,11 +239,16 @@
       if (c.type === 'pi3b' && (!c.frontEdge || c.frontEdge === 'unknown')) add('front-edge', 'info', 'Which edge of the Pi faces the front of the robot is not confirmed. Set it in the Pi\'s details.');
     }
     // A part lying on another part's connectors
+    const gapText = (a, b) => {
+      if (![a, b].every((c) => heightKnown(scene, c) && known(c.thickProvenance))) return 'You could not plug in there.';
+      const gap = Math.max(floorZ(scene, a) - floorZ(scene, b) - b.thickMm, floorZ(scene, b) - floorZ(scene, a) - a.thickMm);
+      return gap > 0 ? `There is ${Math.round(gap)} mm between them, before connectors and plugs.` : 'They are at the same height, so you could not plug in there.';
+    };
     const stacked = (a, b) => a.stackedOn === b.id || b.stackedOn === a.id;
     for (const a of scene.components) for (const b of scene.components) {
       if (a === b || stacked(a, b)) continue;
       const covered = b.pins.filter((p) => { const q = pinWorld(b, p), l = toLocal(a, q.x, q.y); return l.x > 0 && l.y > 0 && l.x < a.widthMm && l.y < a.heightMm; });
-      if (covered.length) issues.push({ ruleId: 'overlap', severity: 'warning', compId: a.id, other: b.id, quiet: true, msg: `${a.name} covers ${covered.length} connector pin${covered.length > 1 ? 's' : ''} on ${b.name} (${covered.slice(0, 3).map((p) => p.label).join(', ')}${covered.length > 3 ? '…' : ''}). You could not plug in there.` });
+      if (covered.length) issues.push({ ruleId: 'overlap', severity: 'warning', compId: a.id, other: b.id, quiet: true, msg: `${a.name} covers ${covered.length} connector pin${covered.length > 1 ? 's' : ''} on ${b.name} (${covered.slice(0, 3).map((p) => p.label).join(', ')}${covered.length > 3 ? '…' : ''}). ${gapText(a, b)}` });
     }
 
     for (const i of issues) {
@@ -249,6 +285,10 @@
       if (c.widthMm <= 0 || c.heightMm <= 0) bad.push(at + ' has a size of zero or less.');
       if (!Array.isArray(c.pins)) return bad.push(at + ' has no pins list.');
       c.name = str(c.name) ? c.name : 'Unnamed part'; c.type = str(c.type) ? c.type : 'generic'; c.notes = str(c.notes) ? c.notes : '';
+      const h = Parts.heightsFor(c.type, c.position, !!c.stackedOn);   // versions 1 and 2 had no heights
+      if (!num(c.zMm)) { c.zMm = h.zMm; c.zProvenance = h.zProvenance; }
+      if (!(num(c.thickMm) && c.thickMm > 0)) { c.thickMm = h.thickMm; c.thickProvenance = h.thickProvenance; }
+      c.zProvenance = oneOf(PROVS, c.zProvenance, 'unknown'); c.thickProvenance = oneOf(PROVS, c.thickProvenance, 'unknown');
       c.rotationDeg = num(c.rotationDeg) ? c.rotationDeg : 0;
       c.group = oneOf(['board', 'robot', 'dock', 'power', 'other'], c.group, 'other');
       c.status = oneOf(STATUSES, c.status, 'unverified'); c.dimensionProvenance = oneOf(PROVS, c.dimensionProvenance, 'unknown');
@@ -285,6 +325,6 @@
     return { app: 'vesper-wiring', schema: SCHEMA, units: 'mm', components: s.components, wires: s.wires, layers: s.layers, view: s.view, savedAt: num(s.savedAt) ? s.savedAt : 0 };
   }
 
-  const api = { SCHEMA, STATUSES, PROVS, DIRS, KINDS, RULES, rot, toWorld, toLocal, pinWorld, exitDir, corners, dist, byId, end, route, validate, parseScene, wireKey, pinName, IR_ROW, MOTOR_PORT, SERVO_PORT };
+  const api = { SCHEMA, STATUSES, PROVS, DIRS, KINDS, RULES, rot, toWorld, toLocal, pinWorld, exitDir, corners, dist, byId, end, route, route3d, floorZ, pinZ, pinWorldZ, heightKnown, known, baseOf, validate, parseScene, wireKey, pinName, IR_ROW, MOTOR_PORT, SERVO_PORT };
   if (typeof module !== 'undefined') module.exports = api; else root.VModel = api;
 })(typeof window === 'undefined' ? globalThis : window);

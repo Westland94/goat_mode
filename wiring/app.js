@@ -11,6 +11,7 @@
   const EXT = { tt_motor_left: [-28.5, -21.5, 0, 0], tt_motor_right: [0, -21.5, 28.5, 0], c920: [0, -11, 0, 0], servo: [0, -10, 0, 0], hw201: [-8, 0, 0, 0], ir_receiver: [0, 0, 0, 5], hx53: [0, 0, 0, 5] };
 
   let scene, layers = { ...LAYERS_ON }, view = null, issues = [], sel = null, pinSel = null, tool = 'select', tab = 'check', filter = 'all';
+  let v3 = null, on3d = false, cam3 = null;   // the 3D view, once loaded
   let undoStack = [], redoStack = [], measure = [], pending = null, popup = null, drag = null, dirtyAt = 0;
   const comp = (id) => scene.components.find((c) => c.id === id), wire = (id) => scene.wires.find((w) => w.id === id);
   const shown = (c) => layers.dock || c.group !== 'dock';
@@ -21,7 +22,7 @@
   const contents = () => JSON.stringify({ components: scene.components, wires: scene.wires });
   function saveNow() {
     clearTimeout(saveTimer); saveTimer = null;
-    try { localStorage.setItem(KEY, JSON.stringify({ ...scene, layers, view, cloudRev: meta.rev, cloudDirty: meta.dirty })); $('saved').textContent = cloud ? $('saved').textContent : 'Saved on this device'; } catch (e) { $('saved').textContent = 'Not saved: browser storage is full or blocked'; }
+    try { localStorage.setItem(KEY, JSON.stringify({ ...scene, layers, view, view3d: { on: on3d, cam: v3 ? v3.camera() : cam3 }, cloudRev: meta.rev, cloudDirty: meta.dirty })); $('saved').textContent = cloud ? $('saved').textContent : 'Saved on this device'; } catch (e) { $('saved').textContent = 'Not saved: browser storage is full or blocked'; }
   }
   function save(edit) {
     if (edit) { scene.savedAt = Date.now(); meta.dirty = true; dirtyAt = scene.savedAt; if (cloud) cloud.push(); }
@@ -34,6 +35,7 @@
       const s = M.parseScene(raw), o = JSON.parse(raw);
       scene = s; layers = { ...LAYERS_ON, ...(o.layers || {}) };
       if (o.view && [o.view.x, o.view.y, o.view.k].every(Number.isFinite) && o.view.k > 0) view = o.view;
+      if (o.view3d) { on3d = o.view3d.on === true; if (Array.isArray(o.view3d.cam) && o.view3d.cam.length === 6 && o.view3d.cam.every(Number.isFinite)) cam3 = o.view3d.cam; }
       meta = { rev: o.cloudRev || null, dirty: !!o.cloudDirty };
       return;
     } catch (e) { setTimeout(() => say('Your saved scene could not be read, so the default is showing. ' + e.message), 50); }
@@ -231,7 +233,8 @@
     wires() { $('gWires').innerHTML = scene.wires.map(drawWire).join('') + drawPlugs(); },
     labels() { $('gLabels').innerHTML = drawLabels(); },
     over() { $('gOver').innerHTML = drawOverlay(); },
-    all() { paint.view(); paint.parts(); paint.wires(); paint.labels(); paint.over(); placePop(); },
+    solid() { if (on3d && v3) v3.update(); },
+    all() { paint.view(); paint.parts(); paint.wires(); paint.labels(); paint.over(); paint.solid(); placePop(); },
   };
   let raf = 0; const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; paint.all(); }); };
   function refresh(o = {}) { issues = M.validate(scene); paint.all(); chrome(); if (o.panel !== false) panel(); else derived(); }
@@ -239,6 +242,9 @@
     document.querySelectorAll('[data-tool]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.tool === tool));
     document.querySelectorAll('[data-tab]').forEach((b) => b.setAttribute('aria-selected', b.dataset.tab === tab));
     svg.setAttribute('class', tool === 'select' ? '' : 't-' + tool);
+    document.querySelectorAll('[data-dim]').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.dim === '3') === on3d));
+    document.querySelectorAll('[data-tool]').forEach((b) => { b.disabled = on3d; });
+    $('view3d').hidden = $('angles').hidden = !on3d; svg.style.display = on3d ? 'none' : ''; $('scale').hidden = on3d;
     $('undo').disabled = !undoStack.length; $('redo').disabled = !redoStack.length;
     $('nwarn').textContent = issues.filter((i) => i.severity !== 'info' && !i.override).length || '';
   }
@@ -248,7 +254,8 @@
     view = { k, x: r.width / 2 - (b.x + b.w / 2) * k, y: r.height / 2 - (b.y + b.h / 2) * k }; paint.all(); save();
   }
   function zoomAt(px, py, f) { const k = clamp(view.k * f, 0.3, 60); view.x = px - (px - view.x) * k / view.k; view.y = py - (py - view.y) * k / view.k; view.k = k; soon(); save(); }
-  function reveal(kind, id) {   // pan so the item is on screen; zoom only when it would be unreadable
+  function reveal(kind, id) {
+    if (on3d && v3) return v3.reveal(kind, id);   // pan so the item is on screen; zoom only when it would be unreadable
     let pts; if (kind === 'wire') { const r = M.route(scene, wire(id)); if (!r) return; pts = r.pts; } else pts = M.corners(comp(id));
     const xs = pts.map((p) => p.x), ys = pts.map((p) => p.y), r = stage.getBoundingClientRect(), w = Math.max(...xs) - Math.min(...xs) + 40, h = Math.max(...ys) - Math.min(...ys) + 40;
     const k = Math.min(Math.max(view.k, 2), r.width / w, r.height / h), cx = (Math.max(...xs) + Math.min(...xs)) / 2, cy = (Math.max(...ys) + Math.min(...ys)) / 2;
@@ -256,7 +263,30 @@
   }
   function select(kind, id, o = {}) {
     sel = kind ? { kind, id } : null; pinSel = o.pin || null; if (kind && o.tab !== false) tab = 'inspect';
-    paint.parts(); paint.wires(); paint.labels(); paint.over(); chrome(); panel(); if (o.tab !== false) $('panel').scrollTop = 0;
+    paint.parts(); paint.wires(); paint.labels(); paint.over(); paint.solid(); chrome(); panel(); if (o.tab !== false) $('panel').scrollTop = 0;
+  }
+
+  // ================================================================ 3D view
+  async function set3d(on) {
+    if (on && !v3) {
+      say('Loading the 3D view…');
+      try {
+        const lib = await import('./view3d.js');
+        on3d = true; chrome();   // the host needs a size before the first frame
+        v3 = lib.create($('view3d'), {
+          M, V, esc, scene: () => scene, sel: () => sel, layers: () => layers, issues: () => issues, shown, wireShown,
+          pane: (z) => { const list = scene.components.filter((c) => zoneOf(c) === z); return list.length && (z !== 'dock' || layers.dock) ? pane(z, list) : null; },
+          onPick: (kind, id) => { if (kind) select(kind, id); else { select(null, null, { tab: false }); closePop(); } },
+          onIssue: (key) => { const i = issues.find((x) => x.key === key); if (i) { select(i.wireId ? 'wire' : 'part', i.wireId || i.compId); openPop(i, false); } },
+          onMove: () => { placePop(); save(); },
+        });
+        v3.resize(); v3.update(); if (cam3) v3.setCamera(cam3); else v3.look('angle');
+      } catch (e) {
+        on3d = false; v3 = null; $('view3d').innerHTML = ''; chrome(); paint.all(); save();
+        return say(location.protocol === 'file:' ? '3D needs the page opened from a web address, not from a file. Staying in 2D.' : 'This browser could not start 3D graphics. Staying in 2D.');
+      }
+    }
+    on3d = on; if (on) setTool('select'); pending = null; chrome(); if (on) { v3.resize(); v3.update(); say(matchMedia('(pointer: coarse)').matches ? 'One finger turns, two fingers move and zoom.' : 'Drag to turn, right-drag to move. Switch to 2D to edit wires.'); } else { hint(); paint.all(); } save();
   }
 
   // ================================================================ pointer input
@@ -367,9 +397,9 @@
     placePop(); if (popup.keep) $('keep-why').focus();
   }
   function placePop() {
-    if (!popup) return; const i = popup.issue; let q;
-    if (i.wireId) { const w = wire(i.wireId), e = w && M.end(scene, w, i.atEnd || 'to'); if (!e) return closePop(); q = M.pinWorld(e.comp, e.pin); } else { const c = comp(i.compId); if (!c) return closePop(); q = M.toWorld(c, c.widthMm, 0); }
-    const p = $('pop'), r = stage.getBoundingClientRect(), x = q.x * view.k + view.x, y = q.y * view.k + view.y, w = p.offsetWidth, h = p.offsetHeight;
+    if (!popup) return; const i = popup.issue; let q, z;
+    if (i.wireId) { const w = wire(i.wireId), e = w && M.end(scene, w, i.atEnd || 'to'); if (!e) return closePop(); q = M.pinWorld(e.comp, e.pin); z = M.pinWorldZ(scene, e.comp, e.pin); } else { const c = comp(i.compId); if (!c) return closePop(); q = M.toWorld(c, c.widthMm, 0); z = M.floorZ(scene, c); }
+    const p = $('pop'), r = stage.getBoundingClientRect(), s3 = on3d && v3 ? v3.project(q.x, q.y, z) : null, x = s3 ? s3.x : q.x * view.k + view.x, y = s3 ? s3.y : q.y * view.k + view.y, w = p.offsetWidth, h = p.offsetHeight;
     p.style.left = clamp(x + 22 + w > r.width ? x - w - 22 : x + 22, 8, Math.max(8, r.width - w - 8)) + 'px'; p.style.top = clamp(y - 30, 8, Math.max(8, r.height - h - 8)) + 'px';
   }
   function applyFix(i) { commit(() => { for (const f of i.fix) { const w = wire(f.wireId); w[f.end + 'ComponentId'] = f.compId; w[f.end + 'PinId'] = f.pinId; delete w[f.end + 'Connector']; } }); }
@@ -395,7 +425,7 @@
     const d = $('derived'); if (!d || !sel) { if (tab === 'warn') $('panel').innerHTML = warnHtml(); return; }
     const mine = issues.filter((i) => sel.kind === 'wire' ? i.wireId === sel.id : i.compId === sel.id || (i.wireId && [wire(i.wireId).fromComponentId, wire(i.wireId).toComponentId].includes(sel.id) && comp(sel.id).type !== 'fusion_hat'));
     let h = '';
-    if (sel.kind === 'wire') { const w = wire(sel.id), r = M.route(scene, w); h = `<p>Drawn route: <b id="len">${r ? Math.round(r.length) : '?'} mm</b>. Straight line: ${r ? Math.round(r.straight) : '?'} mm.</p>`; if (!mine.length) h += '<p class="st verified">No problems found with this connection.</p>'; }
+    if (sel.kind === 'wire') { const w = wire(sel.id), r = M.route(scene, w); h = `<p>Drawn route: <b id="len">${r ? Math.round(r.length) : '?'} mm</b>. Straight line: ${r ? Math.round(r.straight) : '?'} mm.</p>`; const r3 = M.route3d(scene, w); if (r3) h += `<p>With height: <b id="len3">${Math.round(r3.length)} mm</b>${r3.known ? '' : ' <span class="st unverified">from guessed heights</span>'}</p>`; if (!mine.length) h += '<p class="st verified">No problems found with this connection.</p>'; }
     d.innerHTML = h + mine.map(issueHtml).join('');
   }
   function inspectHtml() {
@@ -432,6 +462,7 @@
       + (c.type === 'hx53' ? `<h3>Is it really an HX-53?</h3><p class="small muted">Tick anything you can see on the module.</p>${chk('Blue potentiometer', 'looksLike.pot', c.looksLike?.pot)}${chk('Black receiver beside the clear LED', 'looksLike.rx', c.looksLike?.rx)}${chk('A pin printed OUT', 'looksLike.out', c.looksLike?.out)}` : '')
       + `<h3>Size</h3><div class="g2">${inp('Width (mm)', 'widthMm', c.widthMm, 'type="number" min="1" step="0.1"')}${inp('Height (mm)', 'heightMm', c.heightMm, 'type="number" min="1" step="0.1"')}</div>${sl('Where the size comes from', 'dimensionProvenance', M.PROVS.map((p) => [p, PROV[p]]), c.dimensionProvenance)}`
       + `<p class="small muted">${esc(t.dimNote)}</p>${t.measure ? `<p class="small"><b>To measure:</b> ${esc(t.measure)}</p>` : ''}${srcs(t)}`
+      + `<h3>Height</h3><div class="g2">${inp(c.stackedOn ? 'Gap above the Pi (mm)' : 'Underside above floor (mm)', 'zMm', Math.round(c.zMm * 100) / 100, 'type="number" min="0" step="0.5"')}${sl('Where it comes from', 'zProvenance', M.PROVS.map((p) => [p, p === 'unknown' ? 'guess, not measured' : PROV[p]]), c.zProvenance)}${inp(M.known(c.thickProvenance) || !/board|dock|other/.test(c.group) ? 'Thickness (mm)' : 'Board thickness (mm)', 'thickMm', c.thickMm, 'type="number" min="0.1" step="0.1"')}${sl('Where it comes from', 'thickProvenance', M.PROVS.map((p) => [p, p === 'unknown' ? 'guess, not measured' : PROV[p]]), c.thickProvenance)}</div>${(V.HEIGHTS[c.type] || [])[3] ? `<p class="small muted">${esc(V.HEIGHTS[c.type][3])}</p>` : ''}`
       + `<h3>Placement</h3><div class="g3">${inp('X (mm)', 'xMm', Math.round(c.xMm * 100) / 100, 'type="number" step="1"')}${inp('Y (mm)', 'yMm', Math.round(c.yMm * 100) / 100, 'type="number" step="1"')}${inp('Angle (°)', 'rotationDeg', c.rotationDeg, 'type="number" step="15"')}</div><div class="row"><button data-act="step" data-d="-1" aria-label="Turn left 15 degrees">↺ 15°</button><button data-act="step" data-d="1" aria-label="Turn right 15 degrees">↻ 15°</button><button data-act="rot" data-d="-90" aria-label="Turn left 90 degrees">↺ 90°</button><button data-act="rot" data-d="90" aria-label="Turn right 90 degrees">↻ 90°</button>${t.flip ? `<button data-act="flip">${c.flipped ? 'Show front' : 'Show back'}</button>` : ''}</div>`
       + `<p class="small muted" style="margin-top:10px">Center in the ${zoneOf(c) === 'dock' ? 'Dock' : 'Robot'} area</p><div class="row"><button data-act="centre" data-x="x" ${others(c).length ? '' : 'disabled'}>Center horizontally</button><button data-act="centre" data-x="y" ${others(c).length ? '' : 'disabled'}>Center vertically</button></div>`
       + chk('Locked in place', 'locked', c.locked) + (c.type === 'fusion_hat' ? chk('Stacked on the Pi (move together)', 'stacked', c.stackedOn) : '')
@@ -458,21 +489,22 @@
     const live = issues.filter((i) => i.severity !== 'info' && !i.override), kept = issues.filter((i) => i.override), info = issues.filter((i) => i.severity === 'info' && !i.override);
     return `<h2>${live.length ? `${live.length} thing${live.length > 1 ? 's' : ''} to fix or confirm` : 'No wiring problems'}</h2>${live.map(issueHtml).join('')}${kept.length ? '<h3>Kept anyway</h3>' + kept.map(issueHtml).join('') : ''}${info.length ? '<h3>Not confirmed on the real parts</h3>' + info.map(issueHtml).join('') : ''}`;
   }
-  const partsHtml = () => `<h2>Sizes and sources</h2><p class="muted">Where each part's outline and pin order come from, and what is still worth measuring.</p>` + scene.components.map((c) => { const t = V.PARTS[c.type] || V.PARTS.generic; return `<div class="part"><button class="t" data-act="part" data-id="${esc(c.id)}">${esc(c.name)}</button><p>${esc(sizeText(c))}, <span class="st ${/unknown|photo/.test(c.dimensionProvenance) ? 'unverified' : 'verified'}">${PROV[c.dimensionProvenance]}</span></p><p class="small muted">${esc(t.dimNote)}</p>${t.measure && c.dimensionProvenance !== 'measured' ? `<p class="small"><b>To measure:</b> ${esc(t.measure)}</p>` : ''}${srcs(t)}</div>`; }).join('');
+  const partsHtml = () => `<h2>Sizes and sources</h2><p class="muted">Where each part's outline and pin order come from, and what is still worth measuring.</p>` + scene.components.map((c) => { const t = V.PARTS[c.type] || V.PARTS.generic; return `<div class="part"><button class="t" data-act="part" data-id="${esc(c.id)}">${esc(c.name)}</button><p>${esc(sizeText(c))}, <span class="st ${/unknown|photo/.test(c.dimensionProvenance) ? 'unverified' : 'verified'}">${PROV[c.dimensionProvenance]}</span></p><p>${c.stackedOn ? 'Gap above the Pi' : 'Height above floor'}: ${f1(c.zMm)} mm, <span class="st ${M.known(c.zProvenance) ? 'verified' : 'unverified'}">${c.zProvenance === 'unknown' ? 'guess, measure me' : PROV[c.zProvenance]}</span></p><p class="small muted">${esc(t.dimNote)}</p>${t.measure && c.dimensionProvenance !== 'measured' ? `<p class="small"><b>To measure:</b> ${esc(t.measure)}</p>` : ''}${srcs(t)}</div>`; }).join('');
 
   // ---- field edits: apply while typing, one undo step per field
   let fieldBefore = null, fieldKnown = null;   // state when the field got focus: typing already updates the warning list
   function applyField(el) {
     const path = el.dataset.f, o = sel && (sel.kind === 'wire' ? wire(sel.id) : comp(sel.id)); if (!o) return false;
     let v = el.type === 'checkbox' ? el.checked : el.value;
-    if (el.type === 'number') { if (path === 'lengthMm' && v === '') { delete o.lengthMm; return true; } v = parseFloat(v); if (!isFinite(v) || (/width|height|length/.test(path) && v <= 0)) return false; }
+    if (el.type === 'number') { if (path === 'lengthMm' && v === '') { delete o.lengthMm; return true; } v = parseFloat(v); if (!isFinite(v) || (/width|height|length|thick/.test(path) && v <= 0) || (path === 'zMm' && v < 0)) return false; }
     if (path.startsWith('pin.')) { const p = o.pins.find((x) => x.id === pinSel?.p); if (!p) return false; p[path.slice(4)] = v; if (path === 'pin.direction') p.role = v === 'ground' ? 'gnd' : /^power/.test(v) ? 'vcc' : /^(a|b|mid|usb)$/.test(p.role) ? p.role : 'sig'; return true; }
     if (path.startsWith('looksLike.')) { o.looksLike = { ...o.looksLike, [path.slice(10)]: v }; return true; }
     if (path === 'widthMm' || path === 'heightMm') { const k = v / o[path], ax = path === 'widthMm' ? 'xMm' : 'yMm'; o.pins.forEach((p) => { p[ax] = Math.round(p[ax] * k * 1000) / 1000; }); o[path] = v; if (/unknown|photo/.test(o.dimensionProvenance)) { o.dimensionProvenance = 'measured'; const s = $('panel').querySelector('[data-f=dimensionProvenance]'); if (s) s.value = 'measured'; } return true; }
+    if (path === 'zMm' || path === 'thickMm') { o[path] = v; const pr = path === 'zMm' ? 'zProvenance' : 'thickProvenance'; if (/unknown|photo/.test(o[pr])) { o[pr] = 'measured'; const s = $('panel').querySelector(`[data-f=${pr}]`); if (s) s.value = 'measured'; } return true; }
     if (path === 'rotationDeg') { turn(o, v - o.rotationDeg); return true; }
     if (path === 'xMm' || path === 'yMm') { const d = v - o[path]; stackOf(o).forEach((c) => { c[path] += d; }); return true; }
     if (path === 'locked') { stackOf(o).forEach((c) => { c.locked = v; }); return true; }
-    if (path === 'stacked') { const pi = scene.components.find((c) => c.type === 'pi3b'); if (v && pi) { o.stackedOn = pi.id; o.xMm = pi.xMm; o.yMm = pi.yMm; o.rotationDeg = 0; const r = pi.rotationDeg; pi.rotationDeg = 0; turn(pi, r); } else delete o.stackedOn; return true; }
+    if (path === 'stacked') { const pi = scene.components.find((c) => c.type === 'pi3b'); if (v && pi) { o.stackedOn = pi.id; o.zMm = V.STACK_GAP; o.zProvenance = 'unknown'; o.xMm = pi.xMm; o.yMm = pi.yMm; o.rotationDeg = 0; const r = pi.rotationDeg; pi.rotationDeg = 0; turn(pi, r); } else unstack(o); return true; }
     if (path === 'type') return retype(o, v);
     o[path] = v; if (path === 'status' && o === wire(sel.id) && v === 'verified') o.checked = o.checked; return true;
   }
@@ -483,12 +515,13 @@
     const g = stackOf(c), base = g.find((o) => !o.stackedOn) || c, cx = base.xMm + base.widthMm / 2, cy = base.yMm + base.heightMm / 2;
     g.forEach((o) => { const [x, y] = M.rot(o.xMm + o.widthMm / 2 - cx, o.yMm + o.heightMm / 2 - cy, deg); o.xMm = Math.round((cx + x - o.widthMm / 2) * 1e6) / 1e6; o.yMm = Math.round((cy + y - o.heightMm / 2) * 1e6) / 1e6; o.rotationDeg = ((o.rotationDeg + deg) % 360 + 360) % 360; });
   }
+  const unstack = (c) => { c.zMm = M.floorZ(scene, c); delete c.stackedOn; };   // keep it where it is
   function retype(c, type) {
     const n = V.make(type), old = c.pins, custom = V.PARTS[c.type] && c.name !== V.PARTS[c.type].name;
     if (!n.pins.length) { c.type = type; return true; }
     scene.wires.forEach((w) => ['from', 'to'].forEach((e) => { if (w[e + 'ComponentId'] !== c.id) return; const p = old.find((x) => x.id === w[e + 'PinId']); const t = n.pins.find((x) => x.id === p.id) || n.pins.find((x) => x.role === p.role); w[e + 'PinId'] = t ? t.id : null; }));
     scene.wires = scene.wires.filter((w) => w.fromPinId && w.toPinId);
-    Object.assign(c, { type, pins: n.pins, widthMm: n.widthMm, heightMm: n.heightMm, dimensionProvenance: n.dimensionProvenance, name: custom ? c.name : n.name }); return true;
+    Object.assign(c, { type, pins: n.pins, widthMm: n.widthMm, heightMm: n.heightMm, dimensionProvenance: n.dimensionProvenance, thickMm: n.thickMm, thickProvenance: n.thickProvenance, name: custom ? c.name : n.name }); return true;
   }
   const P = $('panel');
   P.addEventListener('focusin', (e) => { if (e.target.dataset.f) { fieldBefore = snapshot(); fieldKnown = issueKeys(); } });
@@ -524,10 +557,10 @@
   });
   function remove() {
     if (!sel) return; const { kind, id } = sel; sel = null; pinSel = null;
-    commit(() => { if (kind === 'wire') scene.wires = scene.wires.filter((w) => w.id !== id); else { scene.components = scene.components.filter((c) => c.id !== id); scene.components.forEach((c) => { if (c.stackedOn === id) delete c.stackedOn; }); scene.wires = scene.wires.filter((w) => w.fromComponentId !== id && w.toComponentId !== id); } });
+    commit(() => { if (kind === 'wire') scene.wires = scene.wires.filter((w) => w.id !== id); else { scene.components.forEach((c) => { if (c.stackedOn === id) unstack(c); }); scene.components = scene.components.filter((c) => c.id !== id); scene.wires = scene.wires.filter((w) => w.fromComponentId !== id && w.toComponentId !== id); } });
     say(kind === 'wire' ? 'Wire deleted. Undo brings it back.' : 'Part and its wires deleted. Undo brings them back.');
   }
-  function duplicate() { const c = JSON.parse(JSON.stringify(comp(sel.id))); c.id = V.uid('c'); c.name += ' copy'; c.xMm += 12; c.yMm += 12; c.locked = false; c.overrides = []; delete c.stackedOn; sel = { kind: 'part', id: c.id }; commit(() => scene.components.push(c)); }
+  function duplicate() { const c = JSON.parse(JSON.stringify(comp(sel.id))); c.id = V.uid('c'); c.name += ' copy'; c.xMm += 12; c.yMm += 12; c.locked = false; c.overrides = []; if (c.stackedOn) unstack(c); sel = { kind: 'part', id: c.id }; commit(() => scene.components.push(c)); }
   function addPart(type) {
     const r = stage.getBoundingClientRect(), c = V.make(type, {}); let x = Math.round((r.width / 2 - view.x) / view.k - c.widthMm / 2), y = Math.round((r.height / 2 - view.y) / view.k - c.heightMm / 2);
     const clash = () => scene.components.some((o) => { const b = boxOf(o); return x < b.x1 + 12 && x + c.widthMm > b.x0 - 12 && y < b.y1 + 22 && y + c.heightMm > b.y0 - 14; });
@@ -608,16 +641,19 @@
   // ================================================================ buttons, keys, start
   document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
   document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.tab; chrome(); panel(); $('panel').scrollTop = 0; }));
-  $('undo').onclick = undo; $('redo').onclick = redo; $('fit').onclick = () => fit();
+  $('undo').onclick = undo; $('redo').onclick = redo; $('fit').onclick = () => on3d && v3 ? v3.look('angle') : fit();
+  document.querySelectorAll('[data-dim]').forEach((b) => b.addEventListener('click', () => { if ((b.dataset.dim === '3') !== on3d) set3d(b.dataset.dim === '3'); }));
+  document.querySelectorAll('[data-look]').forEach((b) => b.addEventListener('click', () => v3 && v3.look(b.dataset.look)));
   const mid = () => { const r = stage.getBoundingClientRect(); return [r.width / 2, r.height / 2]; };
-  $('zin').onclick = () => zoomAt(...mid(), 1.35); $('zout').onclick = () => zoomAt(...mid(), 1 / 1.35);
+  $('zin').onclick = () => on3d && v3 ? v3.zoom(1.35) : zoomAt(...mid(), 1.35); $('zout').onclick = () => on3d && v3 ? v3.zoom(1 / 1.35) : zoomAt(...mid(), 1 / 1.35);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') { if (!$('menu').hidden) return closeMenu(); if (popup) return closePop(); pending = null; hint(); paint.over(); return; }
     if ($('dlg').open || e.target.closest('input,select,textarea')) return;
     const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
     if (mod && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); } else if (mod && k === 'y') { e.preventDefault(); redo(); } else if (mod) return;
+    else if (k === '3') set3d(!on3d); else if (on3d && /^[wm]$/.test(k)) say('Switch to 2D to wire or measure.');
     else if (k === 'v') setTool('select'); else if (k === 'w') setTool('wire'); else if (k === 'm') setTool('measure');
-    else if (k === '0') fit(); else if (k === '+' || k === '=') $('zin').click(); else if (k === '-') $('zout').click();
+    else if (k === '0') $('fit').click(); else if (k === '+' || k === '=') $('zin').click(); else if (k === '-') $('zout').click();
     else if ((k === 'delete' || k === 'backspace') && sel) { e.preventDefault(); remove(); }
     else if (sel && sel.kind === 'part') { const c = comp(sel.id), d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1] }[k];
       if ((d || /^[r[\]]$/.test(k)) && c.locked) return say('This is locked in place. Untick "Locked in place" in its details to move it.');
@@ -625,10 +661,10 @@
   });
   addEventListener('pagehide', () => { if (saveTimer) saveNow(); });
   let size = null;
-  const ro = new ResizeObserver(() => { const r = stage.getBoundingClientRect(); if (!r.width) return; if (!view) fit(); else if (size) { view.x += (r.width - size.w) / 2; view.y += (r.height - size.h) / 2; paint.all(); } size = { w: r.width, h: r.height }; });
+  const ro = new ResizeObserver(() => { const r = stage.getBoundingClientRect(); if (!r.width) return; if (!view) fit(); else if (size) { view.x += (r.width - size.w) / 2; view.y += (r.height - size.h) / 2; paint.all(); } size = { w: r.width, h: r.height }; if (on3d && v3) v3.resize(); });
 
   load(); issues = M.validate(scene);
-  if (!view) fit(); chrome(); panel(); paint.all(); ro.observe(stage); connectCloud();
+  if (!view) fit(); chrome(); panel(); paint.all(); ro.observe(stage); connectCloud(); if (on3d) { on3d = false; set3d(true); }
   // Small read-only surface for the browser tests
-  window.vesper = { scene: () => scene, issues: () => issues, screenOf(cid, pid) { const c = comp(cid), q = M.pinWorld(c, c.pins.find((p) => p.id === pid)), r = stage.getBoundingClientRect(); return { x: q.x * view.k + view.x + r.left, y: q.y * view.k + view.y + r.top }; }, view: () => view };
+  window.vesper = { scene: () => scene, issues: () => issues, screenOf(cid, pid) { const c = comp(cid), q = M.pinWorld(c, c.pins.find((p) => p.id === pid)), r = stage.getBoundingClientRect(); return { x: q.x * view.k + view.x + r.left, y: q.y * view.k + view.y + r.top }; }, view: () => view, v3: () => v3 };
 })();

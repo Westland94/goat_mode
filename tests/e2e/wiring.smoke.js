@@ -43,7 +43,19 @@ function rules() {
   check(near(pin('pi3b', 'h3').xMm - pin('pi3b', 'h1').xMm, 2.54, 0.02) && near(pin('fusion_hat', 'd27_sig').xMm - pin('fusion_hat', 'd22_sig').xMm, 2.54, 0.06), 'header pitch is 2.54 mm on the Pi and the HAT rows');
   check(['d22', 'd27', 'd4', 'd17'].every((d, i, a) => !i || pin('fusion_hat', d + '_sig').xMm > pin('fusion_hat', a[i - 1] + '_sig').xMm) && pin('fusion_hat', 'd4_sig').yMm < pin('fusion_hat', 'd4_vcc').yMm && pin('fusion_hat', 'd4_vcc').yMm < pin('fusion_hat', 'd4_gnd').yMm, 'HAT digital block: 22, 27, 4, 17 across; SIG, 3V3, GND from inside to edge');
   const e = ['io13', 'io14', '5vin_l21', 'gnd_l22'].map((id) => pin('esp32s3', id).yMm); check(e.every((y, i) => !i || near(y - e[i - 1], 2.54, 0.02)), 'ESP32 edge runs 13, 14, 5Vin, GND with no gaps', e);
-  { const v1 = JSON.parse(JSON.stringify(base)); v1.schema = 1; v1.components.forEach((c) => { c.locked = true; }); const m = M.parseScene(v1); check(m.schema === 2 && m.components.filter((c) => !c.locked).map((c) => c.id).join() === 'pi,hat', 'version 1 scenes load with only the Pi/HAT stack unlocked', m.components.filter((c) => !c.locked).map((c) => c.id)); }
+  { const v1 = JSON.parse(JSON.stringify(base)); v1.schema = 1; v1.components.forEach((c) => { c.locked = true; }); const m = M.parseScene(v1); check(m.schema === 3 && m.components.filter((c) => !c.locked).map((c) => c.id).join() === 'pi,hat', 'version 1 scenes load with only the Pi/HAT stack unlocked', m.components.filter((c) => !c.locked).map((c) => c.id)); }
+  { // heights
+    const old = JSON.parse(JSON.stringify(base)); old.schema = 2; old.components.forEach((c) => { delete c.zMm; delete c.thickMm; delete c.zProvenance; delete c.thickProvenance; c.notes = 'n ' + c.id; }); old.wires[3].checked = true; old.components[1].locked = true;
+    const m = M.parseScene(JSON.parse(JSON.stringify(old))), strip = (s) => JSON.stringify([s.components.map((c) => [c.id, c.xMm, c.yMm, c.rotationDeg, c.locked, c.notes]), s.wires.map((w) => [w.id, w.fromPinId, w.toPinId, w.checked, w.bendPointsMm])]);
+    check(m.schema === 3 && strip(m) === strip(old) && m.components.every((c, i) => c.zMm === base.components[i].zMm && c.thickMm > 0 && c.zProvenance === 'unknown'), 'version 2 scene gains guessed heights and keeps everything else');
+    const S = V.defaultScene(), c = (id) => M.byId(S, id), w = (id) => S.wires.find((x) => x.id === id);
+    check(S.wires.every((x) => M.route3d(S, x).length >= M.route(S, x).length - 0.3), 'height never shortens a wire', S.wires.map((x) => M.route3d(S, x).length - M.route(S, x).length));
+    check(near(M.floorZ(S, c('hat')), c('pi').zMm + c('pi').thickMm + 17), 'the HAT height counts up from the Pi');
+    const l0 = M.route(S, w('irL_out')).length; w('irL_out').lengthMm = l0 + 2; c('irL').zMm = 0; const short = () => M.validate(S).some((i) => i.wireId === 'irL_out' && i.ruleId === 'too-short');
+    check(!short(), 'guessed heights do not raise a too-short warning'); for (const id of ['pi', 'hat', 'irL']) { c(id).zProvenance = c(id).thickProvenance = 'measured'; } check(short(), 'measured heights do');
+    const e = M.end(S, w('irL_out'), 'from'), g = M.end(S, w('irL_out'), 'to'); e.comp.zMm += M.pinWorldZ(S, g.comp, g.pin) - M.pinWorldZ(S, e.comp, e.pin); check(near(M.route3d(S, w('irL_out')).length, M.route(S, w('irL_out')).length, 0.3), 'level ends give the flat length');
+    c('irL').xMm = 140; c('irL').yMm = 165; const o = M.validate(S).find((i) => i.ruleId === 'overlap'); check(o && /mm between them|same height/.test(JSON.stringify(o)), 'overlap states the measured gap', o);
+  }
   const bad = [['{', /not valid JSON/], ['{}', /not a Vesper/], [JSON.stringify({ ...base, schema: 99 }), /version 99/], [JSON.stringify({ ...base, wires: [{ ...base.wires[0], toPinId: 'nope' }] }), /not in the file/]];
   for (const [t, re] of bad) { let m = ''; try { M.parseScene(t); } catch (x) { m = x.message; } check(re.test(m), `bad import explained: ${re.source}`, m); }
 }
@@ -170,6 +182,7 @@ async function ui() {
   check(logs.length === 0, '19 no console messages or page errors', logs); await close();
 
   // 18 phone, touch
+  await view3d(open);
   const ph = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }); const pg = ph.page; await pg.waitForFunction(() => window.vesper);
   for (const tab of ['check', 'warn', 'parts', 'inspect']) { await pg.tap(`[data-tab=${tab}]`); const wd = await pg.evaluate(() => [document.documentElement.scrollWidth, document.getElementById('panel').scrollWidth - document.getElementById('panel').clientWidth]); check(wd[0] <= 390 && wd[1] <= 0, `18 phone: no sideways overflow on ${tab}`, wd); }
   const tapAt = async (c3, p3) => { const z = await pg.evaluate(([a, b2]) => window.vesper.screenOf(a, b2), [c3, p3]); await pg.touchscreen.tap(z.x, z.y); };
@@ -189,6 +202,44 @@ async function ui() {
   check(await db() === null, 'account copy: opening the page writes nothing'); await cl.page.check('[data-check=mL1]'); await cl.page.waitForTimeout(1300); const stored = await db(); check(stored && JSON.parse(stored.json).wires.find((x) => x.id === 'mL1').checked, 'account copy: an edit is stored');
   const other = JSON.parse(stored.json); other.wires.find((x) => x.id === 'mR1').checked = true; await cl.page.evaluate((x) => window.fakeWrite(x), { json: JSON.stringify(other), rev: 'other' }); check(await cl.page.isChecked('[data-check=mR1]'), 'account copy: an edit from another device appears');
   await cl.page.check('[data-check=mL2]'); other.wires.find((x) => x.id === 'mR2').checked = true; await cl.page.evaluate((x) => window.fakeWrite(x), { json: JSON.stringify(other), rev: 'other2' }); check(await cl.page.isVisible('#dlg'), 'account copy: clashing edits ask which to keep'); await cl.page.click('#dlg button[value=theirs]'); await cl.page.waitForTimeout(100); check(await cl.page.isChecked('[data-check=mR2]') && !(await cl.page.isChecked('[data-check=mL2]')), 'account copy: the chosen version is used'); await cl.close();
+}
+
+// ---------------------------------------------------------------- 3D view
+async function view3d(open) {
+  const quiet = (l) => l.filter((x) => !/GPU stall|GL Driver/.test(JSON.stringify(x)));   // software rendering in the test browser
+  const { page, logs, close } = await open(); await page.waitForFunction(() => window.vesper);
+  const S = () => page.evaluate(() => window.vesper.scene()), parts = async () => JSON.stringify([(await S()).components, (await S()).wires]), before = await parts();
+  const go = async (n) => { await page.click(`[data-dim="${n}"]`); if (n === 3) await page.waitForFunction(() => window.vesper.v3()?.ready()); };
+  const pick = async (id) => { await page.click('[data-tab=parts]'); await page.click(`[data-act=part][data-id=${id}]`); };
+  const truePins = async () => { const s = await S(); let worst = 0; for (const c of s.components) for (const p of c.pins) { const a = await page.evaluate(([x, y]) => window.vesper.v3().pinAt(x, y), [c.id, p.id]), b = M.pinWorld(c, p); worst = Math.max(worst, Math.abs(a.x - b.x), Math.abs(a.y - b.y), Math.abs(a.z - M.pinWorldZ(s, c, p))); } return worst; };
+  await go(3); check(await page.isVisible('#view3d canvas') && !(await page.isVisible('#stage svg')) && await page.isDisabled('[data-tool=wire]'), '3D opens, wiring tools are off');
+  check(await truePins() < 0.01, '3D: every pin is where the flat view has it', await truePins());
+  const at = (x, y, z) => page.evaluate(([a, b, c]) => { const p = window.vesper.v3().project(a, b, c), r = document.getElementById('view3d').getBoundingClientRect(); return [p.x + r.left, p.y + r.top]; }, [x, y, z]);
+  await page.click('[data-look=top]'); let s = await S(); const b = s.components.find((c) => c.id === 'battery') || s.components.find((c) => c.type === 'battery');
+  await page.mouse.click(...await at(b.xMm + b.widthMm * 0.7, b.yMm + b.heightMm * 0.8, b.zMm + b.thickMm)); check(await page.inputValue('[data-f=name]') === b.name, '3D: clicking a part selects it');
+  const mid = M.route3d(s, s.wires.find((w) => w.id === 'irR_out')).pts, m = mid[Math.floor(mid.length * 0.6)]; await page.mouse.click(...await at(m.x, m.y, m.z)); check(await page.isVisible('#len3') && /irR|Right IR/.test(await page.innerText('#panel')), '3D: clicking a wire selects it and shows its length with height', (await page.innerText('#panel')).slice(0, 80));
+  await page.click('[data-look=angle]'); const cam = () => page.evaluate(() => window.vesper.v3().camera()), c0 = await cam(), box = await page.locator('#view3d').boundingBox();
+  await page.mouse.move(box.x + 60, box.y + 200); await page.mouse.down(); await page.mouse.move(box.x + 200, box.y + 240, { steps: 5 }); await page.mouse.up(); check(JSON.stringify(await cam()) !== JSON.stringify(c0), '3D: dragging turns the view');
+  const labels = () => page.evaluate(() => { const r = [...document.querySelectorAll('#view3d .tags>div')].filter((d) => d.style.visibility !== 'hidden' && d.querySelector('.tag')).map((d) => d.firstChild.getBoundingClientRect()); return r.length > 3 && !r.some((a, i) => r.some((q, j) => j > i && a.left < q.right - 1 && q.left < a.right - 1 && a.top < q.bottom - 1 && q.top < a.bottom - 1)); });
+  await page.waitForTimeout(100); check(await labels(), '3D: names do not cover each other');
+  await page.click('.bang'); check(await page.isVisible('#pop'), '3D: a warning badge opens its warning'); await page.keyboard.press('Escape');
+  check(await parts() === before, 'looking around in 3D changes nothing in the scene');
+  // heights, turning and flipping
+  await pick('hat'); const under = () => page.evaluate(() => window.vesper.v3().underside('hat')), u0 = await under(); await page.fill('[data-f=zMm]', '20'); await page.press('[data-f=zMm]', 'Tab');
+  s = await S(); check(near(await under(), u0 + 3) && s.components.find((c) => c.id === 'hat').zProvenance === 'measured', '3D: typing a gap lifts the HAT and marks it measured', await under());
+  await page.click('[data-act=step][data-d="1"]'); check((await S()).components.find((c) => c.id === 'pi').rotationDeg % 360 === 15 && await truePins() < 0.01, '3D: a 15 degree turn moves both boards and every pin'); if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, '10-3d.png') });
+  await go(2); check(await page.isVisible('#stage svg') && !(await page.isVisible('#view3d')) && await page.isEnabled('[data-tool=wire]'), 'back to 2D with wiring tools on'); await go(3);
+  await page.waitForTimeout(500); await page.reload(); await page.waitForFunction(() => window.vesper && window.vesper.v3()?.ready()); check((await S()).components.find((c) => c.id === 'hat').zMm === 20, 'the 3D choice and the height survive a reload');
+  await pick('hat'); await page.uncheck('[data-f=stacked]'); s = await S(); const h = s.components.find((c) => c.id === 'hat'); check(!h.stackedOn && near(h.zMm, 50 + 1.4 + 20), 'unstacking keeps the HAT at its height', h.zMm); await page.click('#undo'); check(near((await S()).components.find((c) => c.id === 'hat').zMm, 20), 'undo restores the gap');
+  check(quiet(logs).length === 0, '3D: no console messages', quiet(logs)); await close();
+
+  const ph = await open({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }), pg = ph.page; await pg.waitForFunction(() => window.vesper); await pg.tap('[data-dim="3"]'); await pg.waitForFunction(() => window.vesper.v3()?.ready());
+  const cam2 = () => pg.evaluate(() => window.vesper.v3().camera().join()), k0 = await cam2(), cdp = await ph.context.newCDPSession(pg), touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  await touch('touchStart', [[120, 300]]); for (let i = 1; i <= 5; i++) await touch('touchMove', [[120 + i * 15, 300]]); await touch('touchEnd', []); check(await cam2() !== k0, '3D phone: one finger turns the view');
+  check(await pg.evaluate(() => document.documentElement.scrollWidth <= innerWidth), '3D phone: no sideways overflow'); await pg.waitForTimeout(700); await pg.tap('[data-look=angle]'); await pg.waitForTimeout(100); check(await cam2() === k0, '3D phone: Angle goes back to the starting view'); if (process.env.SHOTS) { await pg.screenshot({ path: path.join(process.env.SHOTS, '11-3d-phone.png') }); } check(quiet(ph.logs).length === 0, '3D phone: no console messages', quiet(ph.logs)); await ph.close();
+
+  const no = await open(); await no.context.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, ...a) { return /webgl/.test(t) ? null : g.call(this, t, ...a); }; }); await no.page.reload(); await no.page.waitForFunction(() => window.vesper); await no.page.click('[data-dim="3"]');
+  await no.page.waitForFunction(() => /could not start 3D/.test(document.body.innerText)); check(await no.page.isVisible('#stage svg') && await no.page.isEnabled('[data-tool=wire]'), 'without 3D graphics it says so and stays in 2D'); await no.close();
 }
 
 (async () => {

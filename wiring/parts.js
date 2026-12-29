@@ -251,11 +251,29 @@
     generic: { name: 'New part', group: 'other', w: 30, h: 20, prov: 'unknown', pins: [], draw: null, flip: true, status: 'planned', dimNote: 'Enter the measured size.', measure: 'Length, width and pin positions.', sources: [] },
   };
 
+  // Heights in mm. zMm is the underside above the floor the robot stands on, or, for a stacked board, the gap above the
+  // board below. thickMm is the bare board, or the whole body for parts without one. [z, thickness, thickness source, note]
+  const HEIGHTS = {
+    pi3b: [50, 1.4, 'photo_estimated', 'Connector heights above the board are from Raspberry Pi\'s drawing: USB 16, Ethernet 13.5, header 8.5, HDMI 6.5 mm. The board thickness is an estimate.'],
+    fusion_hat: [68, 1.6, 'photo_estimated', 'The HAT reaches over the Pi\'s 16 mm tall USB ports, so the gap between the boards has to be at least 16 mm. Heights of its sockets are estimates.'],
+    tt_motor_left: [21.5, 22, 'manufacturer', '22 mm is Adafruit\'s listing. The height above the floor assumes a 65 mm wheel.'],
+    tt_motor_right: [21.5, 22, 'manufacturer', '22 mm is Adafruit\'s listing. The height above the floor assumes a 65 mm wheel.'],
+    ir_receiver: [40, 1.6, 'unknown', ''], hx53: [40, 1.6, 'unknown', 'Should face the receivers, so it starts at their height.'], hw201: [40, 1.6, 'unknown', ''],
+    esp32s3: [5, 1.6, 'unknown', ''], c920: [110, 43.3, 'manufacturer', '43.3 mm is Logitech\'s height, clip included.'],
+    battery: [50, 19, 'photo_estimated', 'One 18 mm cell plus wrap.'], usb_charger: [0, 25, 'unknown', ''],
+    servo: [80, 26, 'datasheet', 'SG90-class body, 26 mm without the horn. Datasheets differ by a few mm.'], generic: [40, 5, 'unknown', ''],
+  };
+  const STACK_GAP = 17;
+  function heightsFor(type, position, stacked) {
+    const h = HEIGHTS[type] || HEIGHTS.generic;
+    return { zMm: stacked ? STACK_GAP : position === 'tilt' && type === 'servo' ? 110 : h[0], thickMm: h[1], zProvenance: 'unknown', thickProvenance: h[2] };
+  }
+
   let n = 0;
   const uid = (p) => `${p}_${Date.now().toString(36)}${(n++).toString(36)}`;
   function make(type, o = {}) {
     const t = PARTS[type];
-    return Object.assign({ id: o.id || uid('c'), name: t.name, type, group: t.group, xMm: 0, yMm: 0, rotationDeg: 0, widthMm: t.w, heightMm: t.h, dimensionProvenance: t.prov, status: t.status, notes: '', pins: JSON.parse(JSON.stringify(t.pins)), locked: false, flipped: false, position: '' }, o);
+    return Object.assign({ id: o.id || uid('c'), name: t.name, type, group: t.group, xMm: 0, yMm: 0, rotationDeg: 0, widthMm: t.w, heightMm: t.h, dimensionProvenance: t.prov, status: t.status, notes: '', pins: JSON.parse(JSON.stringify(t.pins)), locked: false, flipped: false, position: '' }, heightsFor(type, o.position, o.stackedOn), o);
   }
 
   // The robot as it is wired today. Statuses are the ones Vesper's owner reported, not test results from this app.
@@ -293,9 +311,9 @@
       w(`${c}_${p}`, c, p, 'hat', `${port}_${p}`, `${l} servo ${n2}`, col, 'unverified', 'Unverified after replug.', c, [[216 - k * 6 - i * 1.9, 98 + k * 4], [210 - k * 5 - i * 1.5, 156 + k * 3.5 - i * 0.6]], { cableType: 'Servo 3-pin' })));
     [['dat', 'io14', 'Beacon DAT', '#e8b800'], ['vcc', '5vin_l21', 'Beacon VCC', '#d62a22'], ['gnd', 'gnd_l22', 'Beacon GND', '#222222']].forEach(([p, e, l, col], i) =>
       w('hx_' + p, 'hx', p, 'esp', e, l, col, 'unverified', 'The left receiver detected the beacon, so this has worked. Confirm against the board.', 'hx', [[360 - i * 2.4, 118 + i * 2.5]]));
-    return { app: 'vesper-wiring', schema: 2, units: 'mm', components, wires, savedAt: 0 };
+    return { app: 'vesper-wiring', schema: 3, units: 'mm', components, wires, savedAt: 0 };
   }
 
-  const api = { PARTS, make, defaultScene, uid, drawBox };
+  const api = { HEIGHTS, STACK_GAP, heightsFor, PARTS, make, defaultScene, uid, drawBox };
   if (typeof module !== 'undefined') module.exports = api; else root.VParts = api;
 })(typeof window === 'undefined' ? globalThis : window);

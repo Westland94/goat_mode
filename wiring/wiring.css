@@ -24,6 +24,14 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 372px;min-height:0}
 #svg{position:absolute;inset:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 #svg.dragging{cursor:grabbing}#svg.t-wire,#svg.t-measure{cursor:crosshair}
 #svg [data-part]{cursor:move}#svg [data-wire]{cursor:pointer}
+#view3d{position:absolute;inset:0}
+#view3d .gl{position:absolute;inset:0;width:100%;height:100%;touch-action:none;outline:0}
+#view3d .tags{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.tags>div{position:absolute;left:0;top:0;width:0;height:0;display:flex;align-items:center;justify-content:center}
+.tag{flex:none;white-space:nowrap;background:#ffffffeb;border:1px solid #0003;border-left:5px solid #c77700;border-radius:5px;padding:2px 7px;font-size:13px;font-weight:600}
+.tag.verified{border-left-color:var(--ok)}.tag.suspect{border-left-color:var(--err)}.tag.planned{border-left-color:#1f63c9}.tag.zone{border:0;background:#17191bd9;color:#fff}
+.bang{pointer-events:auto;flex:none;border-radius:50%;width:26px;height:26px;min-height:0;padding:0;font-weight:700;border:2px solid #fff;background:#ffb01f}.bang.error{background:var(--err);color:#fff}
+#angles{position:absolute;left:14px;bottom:12px}
 #scale{position:absolute;left:14px;bottom:12px;font-size:13px;pointer-events:none;background:#ffffffd9;padding:5px 8px;border-radius:5px}
 #scale i{display:block;height:7px;border:2px solid var(--ink);border-top:0}
 #zoom{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:5px}
@@ -73,6 +81,7 @@ details{border-bottom:1px solid #eceeea}summary{cursor:pointer;padding:8px 0;min
 .part{padding:11px 0;border-bottom:1px solid var(--line)}
 .part button.t{border:0;padding:0;min-height:0;font-weight:650;background:none;text-decoration:underline;text-underline-offset:3px;white-space:normal;text-align:left}
 .part p{margin:3px 0 0!important}
+@media(max-width:860px){.tag{font-size:13px;padding:1px 5px;border-left-width:4px}#angles button{min-height:44px}}
 #menu{position:fixed;z-index:20;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 8px 28px #0003;padding:6px;width:min(280px,calc(100vw - 16px));max-height:75vh;overflow:auto}
 #menu button{display:block;width:100%;border:0;text-align:left;min-height:42px}#menu label.c{padding:0 10px;min-height:42px}
 #menu hr{border:0;border-top:1px solid var(--line);margin:5px}
